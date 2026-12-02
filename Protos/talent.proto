@@ -12,6 +12,7 @@ service Talent {
   rpc ListConsultants (FilterRequest) returns (common.defaultReply);
   rpc Connect (ConnectRequest) returns (common.defaultReply);
   rpc SearchProfiles (SearchProfilesRequest) returns (common.defaultReply);
+  rpc GetProfileDisplayNames (GetProfileDisplayNamesRequest) returns (common.defaultReply);
   rpc PublishResumeUploadedEvent (.consultant.PublishResumeUploadedEventRequest) returns (common.defaultReply);
   rpc SetResumeData (.consultant.SetResumeDataRequest) returns (common.defaultReply);
   rpc GetResumeData (.consultant.OwnerIdRequest) returns (common.defaultReply);
@@ -261,6 +262,20 @@ message profileSearchResult {
 
 message SearchProfilesReply {
 	repeated profileSearchResult items = 1;
+}
+
+// Nome abreviado ("Ana S.") de várias pessoas pelo id, para telas do backoffice que só têm o id (o extrato de Lemon Coins). Ids inválidos são descartados; até 500 por chamada.
+message GetProfileDisplayNamesRequest {
+	repeated string ids = 1;
+}
+
+message profileDisplayName {
+	string id = 1;
+	string displayName = 2;
+}
+
+message GetProfileDisplayNamesReply {
+	repeated profileDisplayName items = 1;
 }
 
 // PublishResumeUploadedEventRequest, OwnerIdRequest, SetResumeDataRequest, GetResumeDataReply

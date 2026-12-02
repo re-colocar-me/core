@@ -3,6 +3,7 @@ using core.domain.Entities;
 using core.domain.Enums;
 using core.domain.Interfaces.Infrastructure;
 using core.domain.Interfaces.Services;
+using core.domain.Services;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 
@@ -292,6 +293,29 @@ namespace core.Services
                 {
                     Message = ex.Message
                 };
+            }
+            return reply;
+        }
+
+        // O nome abreviado de várias pessoas pelo id (core.domain, ProfileDisplayNames): é o que o backoffice mostra no extrato de Lemon Coins no lugar do id.
+        public override async Task<defaultReply> GetProfileDisplayNames(GetProfileDisplayNamesRequest request, ServerCallContext context)
+        {
+            var reply = new defaultReply();
+            try
+            {
+                var ids = ProfileDisplayNames.ParseIds(request.Ids);
+                var names = ids.Count == 0 ? new Dictionary<Guid, string>() : ProfileDisplayNames.For(await _profileService.GetByIdsAsync(ids));
+
+                var data = new GetProfileDisplayNamesReply();
+                data.Items.AddRange(names.Select(x => new profileDisplayName { Id = x.Key.ToString(), DisplayName = x.Value }));
+
+                reply.Statuscode = Constants.SuccessStatusCode;
+                reply.Data = Any.Pack(data);
+            }
+            catch (Exception ex)
+            {
+                reply.Statuscode = Constants.FailStatusCode;
+                reply.Error = new error() { Message = ex.Message };
             }
             return reply;
         }
