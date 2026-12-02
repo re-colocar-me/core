@@ -75,26 +75,31 @@ namespace core.Services
             });
 
         public override Task<defaultReply> SetJourneySituation(SetJourneySituationRequest request, ServerCallContext context)
-            => Run(async () =>
+            => Run(() => ApplyThenStateAsync(request.ProfileId, request.EventId, JourneyEventType.SituationAnswered, ValidAnswer(request)));
+
+        /// <summary>A troca da resposta: vale a troca (e não a primeira resposta), só com ciclo aberto, e deixa a data do passo 1 como estava.</summary>
+        public override Task<defaultReply> ChangeJourneySituation(SetJourneySituationRequest request, ServerCallContext context)
+            => Run(() => ApplyThenStateAsync(request.ProfileId, request.EventId, JourneyEventType.SituationChanged, ValidAnswer(request)));
+
+        private static JourneyEventData ValidAnswer(SetJourneySituationRequest request)
+        {
+            var situation = request.Situation?.Trim() ?? string.Empty;
+            if (!JourneyNames.Situations.Contains(situation))
+                throw new ArgumentException($"Situação inválida: '{request.Situation}'.");
+
+            var timeSince = request.TimeSinceLayoff?.Trim() ?? string.Empty;
+            if (situation == "desligado")
             {
-                var situation = request.Situation?.Trim() ?? string.Empty;
-                if (!JourneyNames.Situations.Contains(situation))
-                    throw new ArgumentException($"Situação inválida: '{request.Situation}'.");
+                if (!JourneyNames.TimeSinceLayoff.Contains(timeSince))
+                    throw new ArgumentException($"Faixa de tempo desde o desligamento inválida: '{request.TimeSinceLayoff}'.");
+            }
+            else
+            {
+                timeSince = string.Empty;
+            }
 
-                var timeSince = request.TimeSinceLayoff?.Trim() ?? string.Empty;
-                if (situation == "desligado")
-                {
-                    if (!JourneyNames.TimeSinceLayoff.Contains(timeSince))
-                        throw new ArgumentException($"Faixa de tempo desde o desligamento inválida: '{request.TimeSinceLayoff}'.");
-                }
-                else
-                {
-                    timeSince = string.Empty;
-                }
-
-                return await ApplyThenStateAsync(request.ProfileId, request.EventId, JourneyEventType.SituationAnswered,
-                    new JourneyEventData { Situation = situation, TimeSinceLayoff = timeSince.Length == 0 ? null : timeSince });
-            });
+            return new JourneyEventData { Situation = situation, TimeSinceLayoff = timeSince.Length == 0 ? null : timeSince };
+        }
 
         public override Task<defaultReply> PauseSearch(JourneyActionRequest request, ServerCallContext context)
             => Run(() => ApplyThenStateAsync(request.ProfileId, request.EventId, JourneyEventType.SearchPaused, null));

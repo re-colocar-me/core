@@ -10,6 +10,8 @@ service Journey {
   // Ciclo vigente (ou o último, se nenhum está aberto), passo atual, passos com as datas, semana da busca e histórico.
   rpc GetJourneyState (JourneyProfileRequest) returns (common.defaultReply);
   rpc SetJourneySituation (SetJourneySituationRequest) returns (common.defaultReply);
+  // A pessoa troca a resposta da situação (Preferências de convites). Mesma mensagem do SetJourneySituation, mas vale a troca, e não a primeira resposta.
+  rpc ChangeJourneySituation (SetJourneySituationRequest) returns (common.defaultReply);
   rpc PauseSearch (JourneyActionRequest) returns (common.defaultReply);
   rpc ResumeSearch (JourneyActionRequest) returns (common.defaultReply);
   rpc ConfirmRecolocation (ConfirmRecolocationRequest) returns (common.defaultReply);

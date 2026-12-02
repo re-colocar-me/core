@@ -100,6 +100,42 @@ public class JourneyGrpcTests
         Assert.Equal("", state.Cycle.TimeSinceLayoff);
     }
 
+    private Task<defaultReply> Change(string situation, string timeSince = "", string eventId = "")
+        => _grpc.ChangeJourneySituation(new SetJourneySituationRequest { ProfileId = Profile, Situation = situation, TimeSinceLayoff = timeSince, EventId = eventId }, null!);
+
+    [Fact]
+    public async Task Trocar_a_situacao_vale_a_troca_e_nao_a_primeira_resposta()
+    {
+        Data<JourneyStateReply>(await Situation("nao"));
+        _clock.Advance(TimeSpan.FromDays(3));
+
+        var state = Data<JourneyStateReply>(await Change("desligado", "um_a_tres_meses"));
+
+        Assert.Equal("desligado", state.Cycle.Situation);
+        Assert.Equal("um_a_tres_meses", state.Cycle.TimeSinceLayoff);
+        // O passo 1 segue concluído na data da primeira resposta.
+        Assert.Equal("2026-11-01T12:00:00.0000000Z", state.Cycle.Steps[0].CompletedAt);
+    }
+
+    [Fact]
+    public async Task Trocar_a_situacao_sem_ciclo_aberto_e_erro_claro()
+    {
+        AssertFail(await Change("empregado"), "ciclo aberto");
+    }
+
+    [Theory]
+    [InlineData("qualquer", "")]
+    [InlineData("desligado", "")]
+    [InlineData("desligado", "ontem")]
+    public async Task Trocar_a_situacao_com_valor_invalido_e_recusado_e_a_resposta_fica_como_estava(string situation, string timeSince)
+    {
+        Data<JourneyStateReply>(await Situation("empregado"));
+
+        AssertFail(await Change(situation, timeSince), "inválid");
+
+        Assert.Equal("empregado", Data<JourneyStateReply>(await State()).Cycle.Situation);
+    }
+
     [Fact]
     public async Task Mesmo_eventId_repetido_e_sucesso_e_conta_uma_vez()
     {
