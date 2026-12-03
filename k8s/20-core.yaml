@@ -102,6 +102,10 @@ spec:
             # mesmo com a chave desligada: a exclusão de contas já lê as tabelas novas.
             - name: Sessions__Enabled
               value: "false"
+            # O vídeo de boas-vindas do consultor (docs/specs/video-boas-vindas-consultor.md, seção 22). Liga o consumidor do que o core-media publica (fila core.consultant-video) e a rotina de
+            # manutenção. Só liga com o core-media no ar. Os 5 pontos do match (Match__WelcomeVideoEnabled) ficam DESLIGADOS: mudam o peso da Experiência e não são necessários para o vídeo aparecer.
+            - name: WelcomeVideo__Enabled
+              value: "true"
           resources:
             requests:
               cpu: 100m
