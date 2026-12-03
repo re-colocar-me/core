@@ -102,7 +102,8 @@ builder.Services.AddTransient<IReviewService, ReviewService>();
 builder.Services.AddTransient<ILeadRepository, LeadRepository>();
 builder.Services.AddTransient<ILeadService, LeadService>();
 builder.Services.AddTransient<IMatchRepository, MatchRepository>();
-builder.Services.AddSingleton(new MatchConfiguration());
+// A seção Match só muda o que estiver nela (os padrões da spec valem para o resto). Match:WelcomeVideoEnabled liga os 5 pontos do vídeo de boas-vindas (desligado por padrão).
+builder.Services.AddSingleton(configuration.GetSection("Match").Get<MatchConfiguration>() ?? new MatchConfiguration());
 builder.Services.AddTransient<IMatchService, MatchService>();
 
 // A ponte talento-consultor (docs/specs/ponte-talento-consultor.md): conversas, aceite que cria a conexão, e o job que expira as sem resposta.
