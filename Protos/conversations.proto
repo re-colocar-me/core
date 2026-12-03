@@ -293,6 +293,16 @@ message ConvCandidateItem {
   string inviteReason = 19;
   // Só na última mão encerrada com um consultor, enquanto ela ainda impede um novo pedido: quando ele volta a valer. Vazio nas demais.
   string raiseAgainAt = 20;
+  // O vídeo de boas-vindas APROVADO do consultor, só nas conversas abertas (docs/specs/video-boas-vindas-consultor.md, seção 10); ausente quando não há. As chaves de objeto não vão ao navegador: o talent-bff as troca por URLs assinadas.
+  optional ConvWelcomeVideo welcomeVideo = 21;
+}
+
+message ConvWelcomeVideo {
+  string videoKey = 1;
+  string posterKey = 2;
+  double durationSeconds = 3;
+  // O texto do vídeo, só quando o consultor o confirmou; vazio caso contrário.
+  string transcript = 4;
 }
 
 message ConvCandidateListReply {

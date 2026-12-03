@@ -223,6 +223,96 @@ public class ConversationsGrpcTests
         Assert.Equal(Consultant.ToString(), item.ConsultantId);
     }
 
+    // ---------- Vídeo de boas-vindas na caixa do talento (o convite mostra o vídeo do consultor) ----------
+
+    /// <summary>Só <c>GetApprovedForTalentsAsync</c> existe; qualquer outro método falha alto.</summary>
+    public class VideosStub : System.Reflection.DispatchProxy
+    {
+        public Dictionary<Guid, PublicWelcomeVideo> Approved { get; set; } = [];
+        public bool Fail { get; set; }
+        public List<Guid> Asked { get; } = [];
+
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod?.Name != nameof(IWelcomeVideoService.GetApprovedForTalentsAsync))
+                throw new NotImplementedException(targetMethod?.Name);
+            if (Fail) throw new InvalidOperationException("leitura do vídeo fora do ar");
+            Asked.AddRange((IReadOnlyCollection<Guid>)args![0]!);
+            return Task.FromResult(Approved);
+        }
+    }
+
+    private static (core.Services.ConversationsService Grpc, FakeConversations Service, VideosStub Videos) CreateWithVideos()
+    {
+        var service = new FakeConversations();
+        var proxy = System.Reflection.DispatchProxy.Create<IWelcomeVideoService, VideosStub>();
+        var videos = (VideosStub)(object)proxy;
+        videos.Approved[Consultant] = new PublicWelcomeVideo("v/abc.mp4", "p/abc.jpg", 30.5m, "Oi, eu sou a Marina.");
+        return (new core.Services.ConversationsService(service, new FakeAudience(), new FakeInvites(), new FakeModeration(), new ConversationConfiguration(), proxy), service, videos);
+    }
+
+    private static async Task<List<ConvCandidateItem>> CandidateBox(core.Services.ConversationsService grpc)
+        => [.. (await grpc.ListForCandidate(new ConvListForCandidateRequest { CandidateId = Talent.ToString() }, TestServerCallContext.Create())).Data.Unpack<ConvCandidateListReply>().Items];
+
+    [Fact]
+    public async Task O_convite_aberto_leva_o_video_aprovado_do_consultor_com_as_chaves_e_o_texto()
+    {
+        var (grpc, service, _) = CreateWithVideos();
+        service.Items.Add(Sample(ConversationStatus.Sent));
+
+        var item = Assert.Single(await CandidateBox(grpc));
+
+        Assert.NotNull(item.WelcomeVideo);
+        Assert.Equal("v/abc.mp4", item.WelcomeVideo.VideoKey);
+        Assert.Equal("p/abc.jpg", item.WelcomeVideo.PosterKey);
+        Assert.Equal(30.5, item.WelcomeVideo.DurationSeconds);
+        Assert.Equal("Oi, eu sou a Marina.", item.WelcomeVideo.Transcript);
+    }
+
+    [Fact]
+    public async Task Conversa_encerrada_nao_leva_video_nem_pede_a_leitura()
+    {
+        var (grpc, service, videos) = CreateWithVideos();
+        service.Items.Add(Sample(ConversationStatus.Declined));
+
+        var item = Assert.Single(await CandidateBox(grpc));
+
+        Assert.Null(item.WelcomeVideo);
+        Assert.Empty(videos.Asked);
+    }
+
+    [Fact]
+    public async Task Consultor_sem_video_aprovado_nao_gera_o_campo()
+    {
+        var (grpc, service, videos) = CreateWithVideos();
+        videos.Approved.Clear();
+        service.Items.Add(Sample(ConversationStatus.Sent));
+
+        Assert.Null(Assert.Single(await CandidateBox(grpc)).WelcomeVideo);
+    }
+
+    [Fact]
+    public async Task Se_a_leitura_do_video_falhar_a_caixa_vem_sem_video_e_sem_erro()
+    {
+        var (grpc, service, videos) = CreateWithVideos();
+        videos.Fail = true;
+        service.Items.Add(Sample(ConversationStatus.Sent));
+
+        var item = Assert.Single(await CandidateBox(grpc));
+
+        Assert.Null(item.WelcomeVideo);
+        Assert.Equal("Marina Costa", item.ConsultantName);
+    }
+
+    [Fact]
+    public async Task Sem_o_servico_de_video_a_caixa_continua_igual()
+    {
+        var (grpc, service) = Create();
+        service.Items.Add(Sample(ConversationStatus.Sent));
+
+        Assert.Null(Assert.Single(await CandidateBox(grpc)).WelcomeVideo);
+    }
+
     [Fact]
     public async Task O_filtro_da_caixa_do_consultor_aceita_origem_e_estado()
     {

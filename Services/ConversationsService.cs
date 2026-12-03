@@ -21,10 +21,13 @@ namespace core.Services
         private readonly IModerationService _moderation;
         // A configuração EM VIGOR (ajustável no backoffice, seção 39): quem ainda não é consultor também vê o limite que a equipe definiu, e não o padrão do código.
         private readonly core.domain.Services.Conversations.ConversationConfiguration _config;
+        // O vídeo de boas-vindas aprovado vai junto da conversa aberta (convite, proposta, mão levantada). Opcional: sem ele a caixa vem como sempre veio.
+        private readonly core.domain.Interfaces.Services.IWelcomeVideoService? _welcomeVideos;
 
         public ConversationsService(IConversationService conversations, IAudienceService audience, IInviteService invites, IModerationService moderation,
-            core.domain.Services.Conversations.ConversationConfiguration config)
+            core.domain.Services.Conversations.ConversationConfiguration config, core.domain.Interfaces.Services.IWelcomeVideoService? welcomeVideos = null)
         {
+            _welcomeVideos = welcomeVideos;
             _conversations = conversations;
             _audience = audience;
             _invites = invites;
@@ -206,10 +209,25 @@ namespace core.Services
             var consultants = await _conversations.GetConsultantsAsync(items.Select(x => x.ConsultantId));
             var handRaises = await _conversations.GetHandRaiseStateAsync(candidateId, items);
             var data = new ConvCandidateListReply { OpenHandRaises = handRaises.Open, MaxOpenHandRaises = handRaises.Max, HandRaiseRetryDays = handRaises.RetryDays };
+            var videos = await ApprovedVideosForOpenAsync(items);
             data.Items.AddRange(items.Select(x => ConversationMapper.ToCandidateItem(x, consultants.GetValueOrDefault(x.ConsultantId),
-                handRaises.RaiseAgainAt.TryGetValue(x.Id, out var raiseAgainAt) ? raiseAgainAt : null)));
+                handRaises.RaiseAgainAt.TryGetValue(x.Id, out var raiseAgainAt) ? raiseAgainAt : null, videos.GetValueOrDefault(x.ConsultantId))));
             return Any.Pack(data);
         });
+
+        /// <summary>
+        /// O vídeo aprovado dos consultores das conversas ABERTAS (só nelas a pessoa está decidindo; as encerradas não pedem arquivo assinado). É um enfeite: se a leitura falhar, a caixa
+        /// segue sem vídeo e nada mais muda.
+        /// </summary>
+        private async Task<Dictionary<Guid, core.domain.Interfaces.Services.PublicWelcomeVideo>> ApprovedVideosForOpenAsync(IEnumerable<Conversation> items)
+        {
+            var none = new Dictionary<Guid, core.domain.Interfaces.Services.PublicWelcomeVideo>();
+            if (_welcomeVideos is null) return none;
+            var consultantIds = items.Where(x => x.IsOpen).Select(x => x.ConsultantId).Distinct().ToList();
+            if (consultantIds.Count == 0) return none;
+            try { return await _welcomeVideos.GetApprovedForTalentsAsync(consultantIds); }
+            catch (Exception) { return none; }
+        }
 
         public override Task<defaultReply> ListForConsultant(ConvListForConsultantRequest request, ServerCallContext context) => Run(async () =>
         {
@@ -269,7 +287,7 @@ namespace core.Services
             => c.Events.OrderBy(e => e.At).Select(e => new ConvEventItem { Type = e.Type, Actor = e.Actor, At = e.At.ToString("O") });
 
         /// <summary>O talento vê o consultor identificado desde o início.</summary>
-        public static ConvCandidateItem ToCandidateItem(Conversation c, ConversationConsultant? consultant, DateTime? raiseAgainAt = null)
+        public static ConvCandidateItem ToCandidateItem(Conversation c, ConversationConsultant? consultant, DateTime? raiseAgainAt = null, core.domain.Interfaces.Services.PublicWelcomeVideo? video = null)
         {
             var item = new ConvCandidateItem
             {
@@ -281,6 +299,9 @@ namespace core.Services
                 InviteText = c.InviteText ?? string.Empty, InviteReason = c.InviteReason ?? string.Empty, RaiseAgainAt = Iso(raiseAgainAt)
             };
             item.Events.AddRange(Events(c));
+            // Só nas abertas: a conversa já encerrada não precisa do vídeo.
+            if (video is not null && c.IsOpen)
+                item.WelcomeVideo = new ConvWelcomeVideo { VideoKey = video.VideoKey, PosterKey = video.PosterKey, DurationSeconds = (double)video.DurationSeconds, Transcript = video.Transcript ?? string.Empty };
             return item;
         }
 
