@@ -466,6 +466,8 @@ namespace core.Services
                                                    Priceinlemoncoins = x.PriceInLemonCoins,
                                                    Format = x.Format.ToString(),
                                                    Sessioncount = x.SessionCount ?? 0,
+                                                   // O item do catálogo continua ativo? Sem isto o campo ia sempre falso e o passo "Primeiro serviço" do Hoje nunca ficava Feito.
+                                                   IsActive = x.ServiceItem.IsActive,
                                                    IsSystem = x.ServiceItem.IsSystem
                                                }));
 
