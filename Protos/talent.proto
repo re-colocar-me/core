@@ -93,6 +93,8 @@ message GetConsultantDetailsReply {
 	repeated common.service providedServices = 6;
 	repeated common.availability weeklyAvailability = 7;
 	repeated .consultant.sporadicavailabilityitem sporadicAvailability = 8;
+	// Ver `welcomeVideo` (no `consultant` acima): só o vídeo aprovado.
+	optional welcomeVideo welcomeVideo = 9;
 }
 
 message GetTalentSkillsRequest {
@@ -144,6 +146,16 @@ message consultant {
 	int32 ratingCount = 9;
 	// Selo "1ª conversa grátis": a duração em minutos (15 ou 30) quando o consultor está com ela ligada e ainda tem vaga no mês; 0 = sem selo. O número de vagas nunca sai do core.
 	int32 firstConversationMinutes = 10;
+	// O vídeo de boas-vindas APROVADO (docs/specs/video-boas-vindas-consultor.md, seção 10); ausente quando não há (checar HasWelcomeVideo). As chaves de objeto não vão ao navegador: o talent-bff as troca por URLs assinadas.
+	optional welcomeVideo welcomeVideo = 11;
+}
+
+message welcomeVideo {
+	string videoKey = 1;
+	string posterKey = 2;
+	double durationSeconds = 3;
+	// O texto do vídeo, só quando o consultor o confirmou; vazio caso contrário.
+	string transcript = 4;
 }
 
 message ConnectRequest{

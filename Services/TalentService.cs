@@ -23,9 +23,28 @@ namespace core.Services
         private readonly IReviewService _reviewService;
         private readonly IMatchService _matchService;
         private readonly IConversationService _conversationService;
+        private readonly IWelcomeVideoService? _welcomeVideos;
 
-        public TalentService(IConsultantServices services, IProfileService profileService, ITalentServices talentServices, IResumeSuggestionService resumeSuggestionService, IScheduleService scheduleService, ISwotAnalysisRepository swotAnalysisRepository, ISkillGapAnalysisRepository skillGapAnalysisRepository, ILinkedinSuggestionRepository linkedinSuggestionRepository, IJourneyRecorder journeyRecorder, IReviewService reviewService, IMatchService matchService, IConversationService conversationService)
+        /// <summary>
+        /// O vídeo de boas-vindas APROVADO de cada consultor (docs/specs/video-boas-vindas-consultor.md, seção 10). É um enfeite da listagem: se a leitura falhar, a listagem segue SEM vídeo em vez de
+        /// cair (o talento escolhe consultor do mesmo jeito).
+        /// </summary>
+        private async Task<Dictionary<Guid, PublicWelcomeVideo>> ApprovedVideosAsync(IReadOnlyCollection<Guid> consultantIds)
         {
+            if (_welcomeVideos is null)
+                return new Dictionary<Guid, PublicWelcomeVideo>();
+            try { return await _welcomeVideos.GetApprovedForTalentsAsync(consultantIds); }
+            catch (Exception) { return new Dictionary<Guid, PublicWelcomeVideo>(); }
+        }
+
+        private static welcomeVideo ToProto(PublicWelcomeVideo video) => new()
+        {
+            VideoKey = video.VideoKey, PosterKey = video.PosterKey, DurationSeconds = (double)video.DurationSeconds, Transcript = video.Transcript ?? string.Empty
+        };
+
+        public TalentService(IConsultantServices services, IProfileService profileService, ITalentServices talentServices, IResumeSuggestionService resumeSuggestionService, IScheduleService scheduleService, ISwotAnalysisRepository swotAnalysisRepository, ISkillGapAnalysisRepository skillGapAnalysisRepository, ILinkedinSuggestionRepository linkedinSuggestionRepository, IJourneyRecorder journeyRecorder, IReviewService reviewService, IMatchService matchService, IConversationService conversationService, IWelcomeVideoService? welcomeVideos = null)
+        {
+            _welcomeVideos = welcomeVideos;
             _conversationService = conversationService;
             _matchService = matchService;
             _reviewService = reviewService;
@@ -120,6 +139,8 @@ namespace core.Services
                     data.Bio = profile!.BioText;
 
                 data.Skills.AddRange(consultant.Skills.Select(x => x.Name));
+                if ((await ApprovedVideosAsync([consultant.Id])).TryGetValue(consultant.Id, out var approvedVideo))
+                    data.WelcomeVideo = ToProto(approvedVideo);
 
                 data.ProvidedServices.AddRange(providedServices.Select(x => new service()
                 {
@@ -209,10 +230,13 @@ namespace core.Services
                 var data = new ListConsultantsReply();
                 var ratings = await _reviewService.GetPublicRatingsAsync(response.Select(x => x.Id));
                 var firstConversationBadges = await _conversationService.GetFirstConversationBadgesAsync(response.Select(x => x.Id));
+                var approvedVideos = await ApprovedVideosAsync(response.Select(x => x.Id).ToList());
 
                 foreach (var item in response)
                 {
                     var newConsultant = new consultant();
+                    if (approvedVideos.TryGetValue(item.Id, out var approvedVideo))
+                        newConsultant.WelcomeVideo = ToProto(approvedVideo);
                     if (firstConversationBadges.TryGetValue(item.Id, out var firstConversationMinutes))
                         newConsultant.FirstConversationMinutes = firstConversationMinutes;
                     if (ratings.TryGetValue(item.Id, out var rating))
