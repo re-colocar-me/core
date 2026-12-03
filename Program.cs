@@ -145,6 +145,15 @@ builder.Services.AddHostedService<core.IoC.ConversationNoticeJob>();
 core.IoC.SessionRegistration.AddVideoSessions(builder.Services, configuration);
 builder.Services.AddHostedService<core.IoC.ConversationRetentionJob>();
 
+// O vídeo de boas-vindas do consultor (docs/specs/video-boas-vindas-consultor.md): as tentativas, o consumidor dos resultados do core-media e a manutenção. Tudo desligado por padrão
+// (WelcomeVideo:Enabled): nada cria fila no RabbitMQ até alguém ligar de propósito, depois de o core-media existir. Os limites vêm da seção WelcomeVideo:Parameters (padrões da spec).
+builder.Services.AddSingleton(configuration.GetSection("WelcomeVideo:Parameters").Get<core.domain.Services.WelcomeVideo.WelcomeVideoConfiguration>() ?? new core.domain.Services.WelcomeVideo.WelcomeVideoConfiguration());
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IWelcomeVideoRepository, core.infrastructure.Repositories.WelcomeVideoRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.EventPublishers.IWelcomeVideoEventPublisher, core.infrastructure.Publishers.WelcomeVideoEventPublisher>();
+builder.Services.AddTransient<core.domain.Interfaces.Services.IWelcomeVideoService, core.domain.Services.WelcomeVideo.WelcomeVideoService>();
+builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoEventsConsumer>();
+builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoMaintenanceJob>();
+
 // Activity log (audit) — separate from the app's own Serilog pipeline/data stream on
 // purpose: business audit trail, not application logs. See docs/specs/activity-log-backoffice.md.
 var auditSerilogLogger = new LoggerConfiguration()
@@ -207,6 +216,7 @@ app.MapGrpcService<coreServices.ReviewsService>();
 app.MapGrpcService<coreServices.MatchingService>();
 app.MapGrpcService<coreServices.LeadsService>();
 app.MapGrpcService<coreServices.ConversationsService>();
+app.MapGrpcService<coreServices.WelcomeVideoGrpc>();
 app.MapGrpcService<coreServices.ModerationGrpcService>();
 app.MapGrpcService<coreServices.SessionsGrpcService>();
 app.MapGrpcService<coreServices.SettingsGrpcService>();

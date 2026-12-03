@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+import "Protos/common.proto";
+option csharp_namespace = "core";
+
+package welcomevideo;
+
+// O vídeo de boas-vindas do consultor (docs/specs/video-boas-vindas-consultor.md). O erro vira statuscode com a mensagem: 400 regra ou pedido inválido, 404 não existe (ou não é deste consultor).
+// Nas chamadas do consultor, consultantId é o id do PERFIL (traduzido para o Consultant.Id no core), como na ponte. As chamadas da equipe (fila, aprovar, recusar, retirar) vêm do
+// core-backoffice, que já autenticou a equipe: o campo reviewer traz quem decidiu, para a trilha de auditoria. Os nomes levam o prefixo Wv porque o namespace C# é compartilhado.
+service WelcomeVideo {
+  rpc Get (WvConsultantRequest) returns (common.defaultReply);
+  rpc CreateAttempt (WvCreateAttemptRequest) returns (common.defaultReply);
+  rpc SaveScript (WvSaveScriptRequest) returns (common.defaultReply);
+  rpc SaveTranscript (WvSaveTranscriptRequest) returns (common.defaultReply);
+  rpc Submit (WvVideoRequest) returns (common.defaultReply);
+  rpc Remove (WvVideoRequest) returns (common.defaultReply);
+
+  rpc ListPending (common.Empty) returns (common.defaultReply);
+  rpc Approve (WvApproveRequest) returns (common.defaultReply);
+  rpc Reject (WvRejectRequest) returns (common.defaultReply);
+  rpc RemoveByStaff (WvStaffRemoveRequest) returns (common.defaultReply);
+}
+
+message WvConsultantRequest {
+  string consultantId = 1;
+}
+
+message WvCreateAttemptRequest {
+  string consultantId = 1;
+  string consentVersion = 2;
+  bool consentGiven = 3;
+}
+
+message WvVideoRequest {
+  string consultantId = 1;
+  string videoId = 2;
+}
+
+message WvSaveScriptRequest {
+  string consultantId = 1;
+  string videoId = 2;
+  // As três respostas do roteiro, em JSON.
+  string answersJson = 3;
+  string text = 4;
+}
+
+message WvSaveTranscriptRequest {
+  string consultantId = 1;
+  string videoId = 2;
+  string text = 3;
+  bool confirmed = 4;
+}
+
+message WvApproveRequest {
+  string videoId = 1;
+  string reviewer = 2;
+}
+
+message WvRejectRequest {
+  string videoId = 1;
+  string reviewer = 2;
+  string reason = 3;
+  string note = 4;
+}
+
+message WvStaffRemoveRequest {
+  string videoId = 1;
+  string reviewer = 2;
+  string reason = 3;
+}
+
+message WvItem {
+  string id = 1;
+  string consultantId = 2;
+  string status = 3;
+  string videoKey = 4;
+  string posterKey = 5;
+  double durationSeconds = 6;
+  string scriptAnswers = 7;
+  string scriptText = 8;
+  string transcriptText = 9;
+  bool transcriptConfirmed = 10;
+  string consentAt = 11;
+  string rejectionReason = 12;
+  string rejectionNote = 13;
+  string failureReason = 14;
+  string createdAt = 15;
+  string submittedAt = 16;
+}
+
+// A visão do consultor. current e approved são ausentes quando não há (checar HasCurrent e HasApproved).
+message WvView {
+  WvItem current = 1;
+  WvItem approved = 2;
+  bool countsForMatch = 3;
+  bool pointsOnSubmit = 4;
+  int32 attemptsLeftToday = 5;
+  int32 matchPoints = 6;
+}
+
+// Uma tentativa depois de uma ação (criar, salvar, enviar). O item traz o Consultant.Id (consultantId), que o BFF repassa ao core-media.
+message WvItemReply {
+  WvItem item = 1;
+}
+
+message WvQueueItem {
+  WvItem video = 1;
+  string consultantName = 2;
+  double waitingSeconds = 3;
+  bool overTarget = 4;
+}
+
+message WvQueueReply {
+  repeated WvQueueItem items = 1;
+}
+
+// Sem conteúdo: a remoção e a retirada só respondem com sucesso.
+message WvDoneReply {
+}
