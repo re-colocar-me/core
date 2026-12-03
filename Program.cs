@@ -152,6 +152,7 @@ builder.Services.AddSingleton(configuration.GetSection("WelcomeVideo:Parameters"
 builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IWelcomeVideoRepository, core.infrastructure.Repositories.WelcomeVideoRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.EventPublishers.IWelcomeVideoEventPublisher, core.infrastructure.Publishers.WelcomeVideoEventPublisher>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IWelcomeVideoService, core.domain.Services.WelcomeVideo.WelcomeVideoService>();
+builder.Services.AddTransient<core.domain.Interfaces.Services.IConsultantVideoEraser>(sp => sp.GetRequiredService<core.domain.Interfaces.Services.IWelcomeVideoService>());
 builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoEventsConsumer>();
 builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoMaintenanceJob>();
 
