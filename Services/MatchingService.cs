@@ -12,8 +12,11 @@ namespace core.Services
         private readonly IProfileService _profiles;
         private readonly IConversationService _conversations;
 
-        public MatchingService(IMatchService match, IProfileService profiles, IConversationService conversations)
+        private readonly IWelcomeVideoService? _welcomeVideos;
+
+        public MatchingService(IMatchService match, IProfileService profiles, IConversationService conversations, IWelcomeVideoService? welcomeVideos = null)
         {
+            _welcomeVideos = welcomeVideos;
             _match = match;
             _profiles = profiles;
             _conversations = conversations;
@@ -33,6 +36,14 @@ namespace core.Services
                 // O selo "1ª conversa grátis" não entra na pontuação (a ordem do match não muda); só enfeita o cartão.
                 var firstConversationBadges = await _conversations.GetFirstConversationBadgesAsync(listing.Items.Select(x => x.Consultant.Id));
 
+                // O vídeo de boas-vindas aprovado é um enfeite do cartão: se a leitura falhar, a lista segue sem vídeo (a ordem e o resto não mudam).
+                var approvedVideos = new Dictionary<Guid, PublicWelcomeVideo>();
+                if (_welcomeVideos is not null)
+                {
+                    try { approvedVideos = await _welcomeVideos.GetApprovedForTalentsAsync(listing.Items.Select(x => x.Consultant.Id).ToList()); }
+                    catch (Exception) { /* segue sem vídeo */ }
+                }
+
                 var data = new ListForTalentReply { AffinityUsed = listing.AffinityUsed };
                 foreach (var item in listing.Items)
                 {
@@ -44,6 +55,8 @@ namespace core.Services
                     };
                     if (firstConversationBadges.TryGetValue(consultant.Id, out var firstConversationMinutes))
                         message.FirstConversationMinutes = firstConversationMinutes;
+                    if (approvedVideos.TryGetValue(consultant.Id, out var video))
+                        message.WelcomeVideo = new MatchWelcomeVideo { VideoKey = video.VideoKey, PosterKey = video.PosterKey, DurationSeconds = (double)video.DurationSeconds, Transcript = video.Transcript ?? string.Empty };
                     message.Services.AddRange(item.Services);
                     message.Skills.AddRange(consultant.Skills.Select(x => x.Name));
                     if (profiles.TryGetValue(consultant.ProfileId, out var profile))

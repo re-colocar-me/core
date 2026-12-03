@@ -38,10 +38,20 @@ message MatchedConsultantItem {
   bool newHere = 13;
   // Selo "1ª conversa grátis": duração em minutos (15 ou 30) enquanto o consultor tem vaga no mês; 0 = sem selo. O número de vagas nunca sai do core.
   int32 firstConversationMinutes = 14;
+  // O vídeo de boas-vindas APROVADO (docs/specs/video-boas-vindas-consultor.md, seção 10); ausente quando não há. As chaves de objeto não vão ao navegador: o talent-bff as troca por URLs assinadas.
+  optional MatchWelcomeVideo welcomeVideo = 15;
 }
 
 message ListForTalentReply {
   // A lista foi ordenada por afinidade?
   bool affinityUsed = 1;
   repeated MatchedConsultantItem consultants = 2;
+}
+
+message MatchWelcomeVideo {
+  string videoKey = 1;
+  string posterKey = 2;
+  double durationSeconds = 3;
+  // O texto do vídeo, só quando o consultor o confirmou; vazio caso contrário.
+  string transcript = 4;
 }
