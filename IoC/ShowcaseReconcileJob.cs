@@ -12,7 +12,8 @@ namespace core.IoC
         public static ShowcaseDelivery DeliveryFrom(IConfiguration configuration) => new(
             (configuration["Showcase:PublicBaseUrl"] ?? "https://re.colocar-me.com.br/consultor").TrimEnd('/'),
             (configuration["Showcase:AssetsBaseUrl"] ?? "https://re.colocar-me.com.br/consultor-media").TrimEnd('/'),
-            configuration["Showcase:RaiseHandUrl"] ?? "https://re.colocar-me.com.br/",
+            // A tela do consultor no app do talento; sem sessão, o login lembra o destino e volta para ela (talent-client, afterLogin.js).
+            configuration["Showcase:RaiseHandUrl"] ?? "https://talento-re.colocar-me.com.br/temperar/consultores/{consultantId}",
             string.IsNullOrWhiteSpace(configuration["Showcase:VideoUrlBase"]) ? null : configuration["Showcase:VideoUrlBase"]!.TrimEnd('/'),
             configuration["Showcase:DefaultImageUrl"] ?? "https://re.colocar-me.com.br/og-image.png");
     }

@@ -76,6 +76,8 @@ public class ShowcaseReconcileJobTests
         Assert.Equal("https://re.colocar-me.com.br/consultor", padrao.PublicBaseUrl);
         Assert.Equal("https://re.colocar-me.com.br/consultor-media", padrao.AssetsBaseUrl);
         Assert.Null(padrao.VideoUrlBase);   // sem a base do vídeo, as páginas saem sem o bloco de vídeo
+        // o "Levantar a mão" vai para a tela do consultor no app do talento (o marcador vira o id dele ao publicar), não para a página inicial do site
+        Assert.Equal("https://talento-re.colocar-me.com.br/temperar/consultores/{consultantId}", padrao.RaiseHandUrl);
 
         var configurado = ShowcasePublishing.DeliveryFrom(Config(("Showcase:PublicBaseUrl", "https://x.example/c///"), ("Showcase:VideoUrlBase", "https://media.example/showcase/")));
         Assert.Equal("https://x.example/c", configurado.PublicBaseUrl);
