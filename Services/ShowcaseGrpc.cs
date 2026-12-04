@@ -1,6 +1,7 @@
 using core.domain;
 using core.domain.Interfaces.Services;
 using core.domain.Services.Showcase;
+using core.IoC;
 using Grpc.Core;
 using Any = Google.Protobuf.WellKnownTypes.Any;
 
@@ -15,12 +16,18 @@ namespace core.Services
         private readonly IShowcaseService _showcases;
         private readonly IConversationService _conversations;
         private readonly IShowcasePageService _pages;
+        private readonly IShowcasePublisher _publisher;
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<ShowcaseGrpc> _logger;
 
-        public ShowcaseGrpc(IShowcaseService showcases, IConversationService conversations, IShowcasePageService pages)
+        public ShowcaseGrpc(IShowcaseService showcases, IConversationService conversations, IShowcasePageService pages, IShowcasePublisher publisher, IConfiguration configuration, ILogger<ShowcaseGrpc> logger)
         {
             _showcases = showcases;
             _conversations = conversations;
             _pages = pages;
+            _publisher = publisher;
+            _configuration = configuration;
+            _logger = logger;
         }
 
         public override Task<defaultReply> Get(ScConsultantRequest request, ServerCallContext context) => Run(async () =>
@@ -31,13 +38,44 @@ namespace core.Services
         });
 
         public override Task<defaultReply> Enable(ScEnableRequest request, ServerCallContext context) => Run(async () =>
-            Any.Pack(ToView(await _showcases.EnableAsync(await ConsultantOf(request.ConsultantId), request.Slug, request.ConsentGiven, request.ConsentVersion))));
+        {
+            var consultantId = await ConsultantOf(request.ConsultantId);
+            return Any.Pack(ToView(await Publishing(consultantId, () => _showcases.EnableAsync(consultantId, request.Slug, request.ConsentGiven, request.ConsentVersion))));
+        });
 
         public override Task<defaultReply> Disable(ScConsultantRequest request, ServerCallContext context) => Run(async () =>
-            Any.Pack(ToView(await _showcases.DisableAsync(await ConsultantOf(request.ConsultantId)))));
+        {
+            var consultantId = await ConsultantOf(request.ConsultantId);
+            return Any.Pack(ToView(await Publishing(consultantId, () => _showcases.DisableAsync(consultantId))));
+        });
 
         public override Task<defaultReply> ChangeSlug(ScSlugRequest request, ServerCallContext context) => Run(async () =>
-            Any.Pack(ToView(await _showcases.ChangeSlugAsync(await ConsultantOf(request.ConsultantId), request.Slug))));
+        {
+            var consultantId = await ConsultantOf(request.ConsultantId);
+            return Any.Pack(ToView(await Publishing(consultantId, () => _showcases.ChangeSlugAsync(consultantId, request.Slug))));
+        });
+
+        /// <summary>
+        /// Muda a vitrine e, com a publicação ligada, põe a página no ar ou a tira e retira a do endereço antigo. <b>Em melhor esforço</b>: a mudança já está salva; se o aviso falhar (RabbitMQ fora),
+        /// o consultor não vê erro e o reconciliador diário reenvia. Sem a publicação ligada, nada é lido nem enviado.
+        /// </summary>
+        private async Task<ShowcaseView> Publishing(Guid consultantId, Func<Task<ShowcaseView>> change)
+        {
+            if (!ShowcasePublishing.IsEnabled(_configuration))
+                return await change();
+
+            var previousSlug = (await _showcases.GetAsync(consultantId)).Slug;
+            var view = await change();
+            try
+            {
+                await _publisher.SyncAsync(consultantId, previousSlug);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Não foi possível publicar ou retirar a página da vitrine do consultor {ConsultantId} agora; o reconciliador diário reenvia.", consultantId);
+            }
+            return view;
+        }
 
         public override Task<defaultReply> ListPublished(Empty request, ServerCallContext context) => Run(async () =>
         {

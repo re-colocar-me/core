@@ -159,6 +159,11 @@ builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcaseRep
 builder.Services.AddTransient<core.domain.Interfaces.Services.IShowcaseService, core.domain.Services.Showcase.ShowcaseService>();
 builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcasePageRepository, core.infrastructure.Repositories.ShowcasePageRepository>();
 builder.Services.AddTransient<core.domain.Services.Showcase.IShowcasePageService, core.domain.Services.Showcase.ShowcasePageService>();
+// A entrega das páginas: o core renderiza e avisa o core-media (RabbitMQ) para gravar no bucket ou apagar. DESLIGADA por padrão (Showcase:Publisher:Enabled).
+builder.Services.AddSingleton(core.IoC.ShowcasePublishing.DeliveryFrom(builder.Configuration));
+builder.Services.AddTransient<core.domain.Interfaces.EventPublishers.IShowcaseEventPublisher, core.infrastructure.Publishers.ShowcaseEventPublisher>();
+builder.Services.AddTransient<core.domain.Services.Showcase.IShowcasePublisher, core.domain.Services.Showcase.ShowcasePublisher>();
+builder.Services.AddHostedService<core.IoC.ShowcaseReconcileJob>();
 builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoMaintenanceJob>();
 
 // Activity log (audit) — separate from the app's own Serilog pipeline/data stream on

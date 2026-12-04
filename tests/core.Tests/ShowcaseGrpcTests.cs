@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.Extensions.Configuration;
 using core.domain.Interfaces.Services;
 using core.domain.Services.Showcase;
 
@@ -52,14 +53,34 @@ public class ShowcaseGrpcTests
         }
     }
 
-    private static (core.Services.ShowcaseGrpc Grpc, ShowcaseStub Showcases, ConversationsStub Conversations) Create() { var (grpc, showcases, conversations, _) = CreateWithPages(); return (grpc, showcases, conversations); }
+    /// <summary>O publicador das páginas: anota cada <c>SyncAsync</c> (consultor e endereço de antes) e falha se mandarem.</summary>
+    public class PublisherStub : DispatchProxy
+    {
+        public List<(Guid Consultant, string? Previous)> Synced { get; } = [];
+        public bool Fail { get; set; }
 
-    private static (core.Services.ShowcaseGrpc Grpc, ShowcaseStub Showcases, ConversationsStub Conversations, PagesStub Pages) CreateWithPages()
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod?.Name != nameof(IShowcasePublisher.SyncAsync)) throw new NotImplementedException(targetMethod?.Name);
+            if (Fail) throw new InvalidOperationException("broker fora");
+            Synced.Add(((Guid)args![0]!, (string?)args[1]));
+            return Task.CompletedTask;
+        }
+    }
+
+    private static (core.Services.ShowcaseGrpc Grpc, ShowcaseStub Showcases, ConversationsStub Conversations) Create() { var (grpc, showcases, conversations, _, _) = CreateAll(); return (grpc, showcases, conversations); }
+
+    private static (core.Services.ShowcaseGrpc Grpc, ShowcaseStub Showcases, ConversationsStub Conversations, PagesStub Pages) CreateWithPages() { var (grpc, showcases, conversations, pages, _) = CreateAll(); return (grpc, showcases, conversations, pages); }
+
+    private static (core.Services.ShowcaseGrpc Grpc, ShowcaseStub Showcases, ConversationsStub Conversations, PagesStub Pages, PublisherStub Publisher) CreateAll(bool publishing = false)
     {
         var showcases = DispatchProxy.Create<IShowcaseService, ShowcaseStub>();
         var conversations = DispatchProxy.Create<IConversationService, ConversationsStub>();
         var pages = DispatchProxy.Create<IShowcasePageService, PagesStub>();
-        return (new core.Services.ShowcaseGrpc(showcases, conversations, pages), (ShowcaseStub)(object)showcases, (ConversationsStub)(object)conversations, (PagesStub)(object)pages);
+        var publisher = DispatchProxy.Create<IShowcasePublisher, PublisherStub>();
+        var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(publishing ? new Dictionary<string, string?> { [core.IoC.ShowcasePublishing.EnabledKey] = "true" } : []).Build();
+        var grpc = new core.Services.ShowcaseGrpc(showcases, conversations, pages, publisher, configuration, Microsoft.Extensions.Logging.Abstractions.NullLogger<core.Services.ShowcaseGrpc>.Instance);
+        return (grpc, (ShowcaseStub)(object)showcases, (ConversationsStub)(object)conversations, (PagesStub)(object)pages, (PublisherStub)(object)publisher);
     }
 
     private static ScConsultantRequest Mine() => new() { ConsultantId = Profile.ToString() };
@@ -216,7 +237,7 @@ public class ShowcaseGrpcTests
     // ---------- Os campos publicáveis da página (a rotina de renderização) ----------
 
     private static ShowcasePageSource Page(string? poster = "p/abc.jpg", ShowcasePageRating? rating = null) => new(
-        "marina-costa", Consent, "Marina Costa", "https://img.example/m.jpg", "Ajudo gente.", ["Transição"], [new ShowcasePageOffering("Mentoria", "Hora/Aula")], poster, poster is null ? null : 42, rating);
+        "marina-costa", Consent, "Marina Costa", "https://img.example/m.jpg", "Ajudo gente.", ["Transição"], [new ShowcasePageOffering("Mentoria", "Hora/Aula")], poster, poster is null ? null : "v/abc.mp4", poster is null ? null : 42, rating);
 
     [Fact]
     public async Task A_pagina_sai_com_os_campos_publicaveis_e_a_chave_do_poster()
@@ -275,5 +296,66 @@ public class ShowcaseGrpcTests
 
         Assert.Equal(400, reply.Statuscode);
         Assert.Empty(pages.Asked);
+    }
+
+    // ---------- A publicação das páginas (ligada só com Showcase:Publisher:Enabled) ----------
+
+    [Fact]
+    public async Task Com_a_publicacao_desligada_ligar_nao_le_a_vitrine_antes_nem_avisa_ninguem()
+    {
+        var (grpc, showcases, _, _, publisher) = CreateAll(publishing: false);
+
+        await grpc.Enable(new ScEnableRequest { ConsultantId = Profile.ToString(), ConsentGiven = true, ConsentVersion = "v1" }, TestServerCallContext.Create());
+
+        Assert.Equal([$"EnableAsync({Consultant},,True,v1)"], showcases.Calls);
+        Assert.Empty(publisher.Synced);
+    }
+
+    [Fact]
+    public async Task Com_a_publicacao_ligada_ligar_le_o_endereco_de_antes_muda_e_avisa_com_ele()
+    {
+        var (grpc, showcases, _, _, publisher) = CreateAll(publishing: true);
+
+        var reply = await grpc.Enable(new ScEnableRequest { ConsultantId = Profile.ToString(), ConsentGiven = true, ConsentVersion = "v1" }, TestServerCallContext.Create());
+
+        Assert.Equal(200, reply.Statuscode);
+        Assert.Equal([$"GetAsync({Consultant})", $"EnableAsync({Consultant},,True,v1)"], showcases.Calls);   // lê o de antes, depois muda
+        Assert.Equal([(Consultant, (string?)"marina-costa")], publisher.Synced);
+    }
+
+    [Fact]
+    public async Task Desligar_e_trocar_o_endereco_tambem_avisam_o_publicador()
+    {
+        var (grpc, _, _, _, publisher) = CreateAll(publishing: true);
+
+        await grpc.Disable(Mine(), TestServerCallContext.Create());
+        await grpc.ChangeSlug(new ScSlugRequest { ConsultantId = Profile.ToString(), Slug = "nova" }, TestServerCallContext.Create());
+
+        Assert.Equal(2, publisher.Synced.Count);
+        Assert.All(publisher.Synced, x => Assert.Equal(Consultant, x.Consultant));
+    }
+
+    [Fact]
+    public async Task Falha_ao_avisar_nao_vira_erro_para_o_consultor_porque_a_mudanca_ja_esta_salva()
+    {
+        var (grpc, _, _, _, publisher) = CreateAll(publishing: true);
+        publisher.Fail = true;
+
+        var reply = await grpc.Disable(Mine(), TestServerCallContext.Create());
+
+        Assert.Equal(200, reply.Statuscode);
+        Assert.True(reply.Data.Unpack<ScView>().Enabled);   // a vista devolvida é a do estado salvo
+    }
+
+    [Fact]
+    public async Task Regra_quebrada_ao_ligar_nao_avisa_ninguem()
+    {
+        var (grpc, showcases, _, _, publisher) = CreateAll(publishing: true);
+        showcases.Throw = new ShowcaseRuleException("Esse endereço já está em uso. Escolha outro.");
+
+        var reply = await grpc.Enable(new ScEnableRequest { ConsultantId = Profile.ToString(), Slug = "x", ConsentGiven = true, ConsentVersion = "v1" }, TestServerCallContext.Create());
+
+        Assert.Equal(400, reply.Statuscode);
+        Assert.Empty(publisher.Synced);
     }
 }
