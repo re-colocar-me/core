@@ -154,6 +154,9 @@ builder.Services.AddTransient<core.domain.Interfaces.EventPublishers.IWelcomeVid
 builder.Services.AddTransient<core.domain.Interfaces.Services.IWelcomeVideoService, core.domain.Services.WelcomeVideo.WelcomeVideoService>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IConsultantVideoEraser>(sp => sp.GetRequiredService<core.domain.Interfaces.Services.IWelcomeVideoService>());
 builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoEventsConsumer>();
+// A vitrine pública do consultor (docs/specs/divulgacao-linkedin-consultor.md, 6.5): liga, desliga e endereço. A página pública é renderizada fora do core.
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcaseRepository, core.infrastructure.Repositories.ShowcaseRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.Services.IShowcaseService, core.domain.Services.Showcase.ShowcaseService>();
 builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoMaintenanceJob>();
 
 // Activity log (audit) — separate from the app's own Serilog pipeline/data stream on
@@ -219,6 +222,7 @@ app.MapGrpcService<coreServices.MatchingService>();
 app.MapGrpcService<coreServices.LeadsService>();
 app.MapGrpcService<coreServices.ConversationsService>();
 app.MapGrpcService<coreServices.WelcomeVideoGrpc>();
+app.MapGrpcService<coreServices.ShowcaseGrpc>();
 app.MapGrpcService<coreServices.ModerationGrpcService>();
 app.MapGrpcService<coreServices.SessionsGrpcService>();
 app.MapGrpcService<coreServices.SettingsGrpcService>();

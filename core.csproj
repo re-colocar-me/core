@@ -34,6 +34,7 @@
     <Protobuf Include="Protos\consultant_deletion.proto" GrpcServices="Server" />
     <Protobuf Include="Protos\sessions.proto" GrpcServices="Server" />
     <Protobuf Include="Protos\welcomevideo.proto" GrpcServices="Server" />
+    <Protobuf Include="Protos\showcase.proto" GrpcServices="Server" />
     <Protobuf Include="Protos\common.proto" GrpcServices="None" />
   </ItemGroup>
 

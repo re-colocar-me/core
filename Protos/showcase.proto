@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+import "Protos/common.proto";
+option csharp_namespace = "core";
+
+package showcase;
+
+// A vitrine pública do consultor (docs/specs/divulgacao-linkedin-consultor.md, seção 6.5). O erro vira statuscode com a mensagem: 400 regra ou pedido inválido, 404 não é consultor,
+// 500 falha inesperada. Nas chamadas do consultor, consultantId é o id do PERFIL (traduzido para o Consultant.Id no core), como na ponte e no vídeo. ListPublished é da rotina que
+// renderiza as páginas (sem dado de talento). Os nomes levam o prefixo Sc porque o namespace C# é o mesmo de todos os serviços do core.
+service Showcase {
+  rpc Get (ScConsultantRequest) returns (common.defaultReply);
+  rpc Enable (ScEnableRequest) returns (common.defaultReply);
+  rpc Disable (ScConsultantRequest) returns (common.defaultReply);
+  rpc ChangeSlug (ScSlugRequest) returns (common.defaultReply);
+
+  rpc ListPublished (common.Empty) returns (common.defaultReply);
+}
+
+message ScConsultantRequest {
+  string consultantId = 1;
+}
+
+message ScEnableRequest {
+  string consultantId = 1;
+  // Vazio = o endereço sugerido pelo nome (ou o atual, numa vitrine que já existe).
+  string slug = 2;
+  bool consentGiven = 3;
+  string consentVersion = 4;
+}
+
+message ScSlugRequest {
+  string consultantId = 1;
+  string slug = 2;
+}
+
+// Texto vazio no lugar de nulo (o protobuf não tem nulo para texto): slug vazio = nunca criou; consentAt vazio = nunca consentiu.
+message ScView {
+  string slug = 1;
+  string suggestedSlug = 2;
+  bool enabled = 3;
+  bool canEditSlug = 4;
+  string consentAt = 5;
+  string consentVersion = 6;
+}
+
+message ScPublished {
+  string consultantId = 1;
+  string slug = 2;
+  string updatedAt = 3;
+}
+
+message ScPublishedList {
+  repeated ScPublished items = 1;
+}
