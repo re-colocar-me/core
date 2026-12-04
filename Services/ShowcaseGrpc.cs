@@ -1,5 +1,6 @@
 using core.domain;
 using core.domain.Interfaces.Services;
+using core.domain.Services.Showcase;
 using Grpc.Core;
 using Any = Google.Protobuf.WellKnownTypes.Any;
 
@@ -13,11 +14,13 @@ namespace core.Services
     {
         private readonly IShowcaseService _showcases;
         private readonly IConversationService _conversations;
+        private readonly IShowcasePageService _pages;
 
-        public ShowcaseGrpc(IShowcaseService showcases, IConversationService conversations)
+        public ShowcaseGrpc(IShowcaseService showcases, IConversationService conversations, IShowcasePageService pages)
         {
             _showcases = showcases;
             _conversations = conversations;
+            _pages = pages;
         }
 
         public override Task<defaultReply> Get(ScConsultantRequest request, ServerCallContext context) => Run(async () =>
@@ -40,6 +43,20 @@ namespace core.Services
         {
             var reply = new ScPublishedList();
             reply.Items.AddRange((await _showcases.ListPublishedAsync()).Select(x => new ScPublished { ConsultantId = x.ConsultantId.ToString(), Slug = x.Slug, UpdatedAt = x.UpdatedAt.ToString("O") }));
+            return Any.Pack(reply);
+        });
+
+        /// <summary>404 quando a página não pode estar no ar (desligada, sem vitrine, conta saindo): é a ordem de retirá-la.</summary>
+        public override Task<defaultReply> GetPage(ScPageRequest request, ServerCallContext context) => Run(async () =>
+        {
+            var page = await _pages.GetAsync(ParseId(request.ConsultantId, "consultantId")) ?? throw new ShowcaseNotFoundException();
+            var reply = new ScPage
+            {
+                Slug = page.Slug, UpdatedAt = page.UpdatedAt.ToString("O"), Name = page.Name, PictureUrl = page.PictureUrl ?? string.Empty, Bio = page.Bio ?? string.Empty,
+                PosterKey = page.PosterKey ?? string.Empty, VideoSeconds = page.VideoSeconds ?? 0, RatingCount = page.Rating?.Count ?? 0, RatingAverage = page.Rating?.Average ?? 0
+            };
+            reply.Specialties.AddRange(page.Specialties);
+            reply.Services.AddRange(page.Services.Select(x => new ScPageService { Name = x.Name, Format = x.Format }));
             return Any.Pack(reply);
         });
 

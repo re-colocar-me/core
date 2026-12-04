@@ -15,6 +15,7 @@ service Showcase {
   rpc ChangeSlug (ScSlugRequest) returns (common.defaultReply);
 
   rpc ListPublished (common.Empty) returns (common.defaultReply);
+  rpc GetPage (ScPageRequest) returns (common.defaultReply);
 }
 
 message ScConsultantRequest {
@@ -42,6 +43,32 @@ message ScView {
   bool canEditSlug = 4;
   string consentAt = 5;
   string consentVersion = 6;
+}
+
+// ATENÇÃO: aqui consultantId é o id do CONSULTOR (o mesmo que ListPublished devolve), não o do perfil.
+message ScPageRequest {
+  string consultantId = 1;
+}
+
+message ScPageService {
+  string name = 1;
+  string format = 2;
+}
+
+// Os campos publicáveis de uma vitrine ligada, para a rotina que renderiza a página. Sem preço, sem talento. posterKey é a CHAVE do objeto (a URL pública é da entrega);
+// vazio = sem vídeo aprovado. ratingCount 0 = sem nota pública (menos de 3 avaliações). Texto vazio no lugar de nulo.
+message ScPage {
+  string slug = 1;
+  string updatedAt = 2;
+  string name = 3;
+  string pictureUrl = 4;
+  string bio = 5;
+  repeated string specialties = 6;
+  repeated ScPageService services = 7;
+  string posterKey = 8;
+  int32 videoSeconds = 9;
+  int32 ratingCount = 10;
+  double ratingAverage = 11;
 }
 
 message ScPublished {

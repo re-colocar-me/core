@@ -157,6 +157,8 @@ builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoEventsConsumer>
 // A vitrine pública do consultor (docs/specs/divulgacao-linkedin-consultor.md, 6.5): liga, desliga e endereço. A página pública é renderizada fora do core.
 builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcaseRepository, core.infrastructure.Repositories.ShowcaseRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IShowcaseService, core.domain.Services.Showcase.ShowcaseService>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcasePageRepository, core.infrastructure.Repositories.ShowcasePageRepository>();
+builder.Services.AddTransient<core.domain.Services.Showcase.IShowcasePageService, core.domain.Services.Showcase.ShowcasePageService>();
 builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoMaintenanceJob>();
 
 // Activity log (audit) — separate from the app's own Serilog pipeline/data stream on

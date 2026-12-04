@@ -1,5 +1,6 @@
 using System.Reflection;
 using core.domain.Interfaces.Services;
+using core.domain.Services.Showcase;
 
 namespace core.Tests;
 
@@ -38,11 +39,27 @@ public class ShowcaseGrpcTests
         }
     }
 
-    private static (core.Services.ShowcaseGrpc Grpc, ShowcaseStub Showcases, ConversationsStub Conversations) Create()
+    /// <summary>Os campos publicáveis: devolve <c>Page</c> (nulo = a página não pode estar no ar).</summary>
+    public class PagesStub : DispatchProxy
+    {
+        public ShowcasePageSource? Page { get; set; }
+        public List<Guid> Asked { get; } = [];
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            Asked.Add((Guid)args![0]!);
+            return Task.FromResult(Page);
+        }
+    }
+
+    private static (core.Services.ShowcaseGrpc Grpc, ShowcaseStub Showcases, ConversationsStub Conversations) Create() { var (grpc, showcases, conversations, _) = CreateWithPages(); return (grpc, showcases, conversations); }
+
+    private static (core.Services.ShowcaseGrpc Grpc, ShowcaseStub Showcases, ConversationsStub Conversations, PagesStub Pages) CreateWithPages()
     {
         var showcases = DispatchProxy.Create<IShowcaseService, ShowcaseStub>();
         var conversations = DispatchProxy.Create<IConversationService, ConversationsStub>();
-        return (new core.Services.ShowcaseGrpc(showcases, conversations), (ShowcaseStub)(object)showcases, (ConversationsStub)(object)conversations);
+        var pages = DispatchProxy.Create<IShowcasePageService, PagesStub>();
+        return (new core.Services.ShowcaseGrpc(showcases, conversations, pages), (ShowcaseStub)(object)showcases, (ConversationsStub)(object)conversations, (PagesStub)(object)pages);
     }
 
     private static ScConsultantRequest Mine() => new() { ConsultantId = Profile.ToString() };
@@ -194,5 +211,69 @@ public class ShowcaseGrpcTests
         Assert.Equal(["marina-costa", "paulo-dias"], items.Select(x => x.Slug));
         Assert.Equal(Consultant.ToString(), items[0].ConsultantId);
         Assert.Equal(Consent.ToString("O"), items[0].UpdatedAt);
+    }
+
+    // ---------- Os campos publicáveis da página (a rotina de renderização) ----------
+
+    private static ShowcasePageSource Page(string? poster = "p/abc.jpg", ShowcasePageRating? rating = null) => new(
+        "marina-costa", Consent, "Marina Costa", "https://img.example/m.jpg", "Ajudo gente.", ["Transição"], [new ShowcasePageOffering("Mentoria", "Hora/Aula")], poster, poster is null ? null : 42, rating);
+
+    [Fact]
+    public async Task A_pagina_sai_com_os_campos_publicaveis_e_a_chave_do_poster()
+    {
+        var (grpc, _, _, pages) = CreateWithPages();
+        pages.Page = Page(rating: new ShowcasePageRating(4.6, 5));
+
+        var reply = await grpc.GetPage(new ScPageRequest { ConsultantId = Consultant.ToString() }, TestServerCallContext.Create());
+
+        Assert.Equal(200, reply.Statuscode);
+        var page = reply.Data.Unpack<ScPage>();
+        Assert.Equal("marina-costa", page.Slug);
+        Assert.Equal("Marina Costa", page.Name);
+        Assert.Equal("Ajudo gente.", page.Bio);
+        Assert.Equal(["Transição"], page.Specialties);
+        Assert.Equal([("Mentoria", "Hora/Aula")], page.Services.Select(x => (x.Name, x.Format)));
+        Assert.Equal("p/abc.jpg", page.PosterKey);
+        Assert.Equal(42, page.VideoSeconds);
+        Assert.Equal(5, page.RatingCount);
+        Assert.Equal(4.6, page.RatingAverage);
+        Assert.Equal([Consultant], pages.Asked);   // o id do CONSULTOR, sem passar pela tradução do perfil
+    }
+
+    [Fact]
+    public async Task Sem_video_e_sem_nota_publica_os_campos_chegam_zerados_e_texto_vazio_no_lugar_de_nulo()
+    {
+        var (grpc, _, _, pages) = CreateWithPages();
+        pages.Page = Page(poster: null) with { PictureUrl = null, Bio = null };
+
+        var page = (await grpc.GetPage(new ScPageRequest { ConsultantId = Consultant.ToString() }, TestServerCallContext.Create())).Data.Unpack<ScPage>();
+
+        Assert.Equal(string.Empty, page.PosterKey);
+        Assert.Equal(0, page.VideoSeconds);
+        Assert.Equal(0, page.RatingCount);
+        Assert.Equal(string.Empty, page.PictureUrl);
+        Assert.Equal(string.Empty, page.Bio);
+    }
+
+    [Fact]
+    public async Task Pagina_que_nao_pode_estar_no_ar_vira_404_que_e_a_ordem_de_retirar()
+    {
+        var (grpc, _, _, pages) = CreateWithPages();
+        pages.Page = null;
+
+        var reply = await grpc.GetPage(new ScPageRequest { ConsultantId = Consultant.ToString() }, TestServerCallContext.Create());
+
+        Assert.Equal(404, reply.Statuscode);
+    }
+
+    [Fact]
+    public async Task Id_invalido_na_pagina_vira_400_sem_consultar()
+    {
+        var (grpc, _, _, pages) = CreateWithPages();
+
+        var reply = await grpc.GetPage(new ScPageRequest { ConsultantId = "x" }, TestServerCallContext.Create());
+
+        Assert.Equal(400, reply.Statuscode);
+        Assert.Empty(pages.Asked);
     }
 }
