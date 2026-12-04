@@ -95,9 +95,9 @@ spec:
             - name: ConversationNotices__Enabled
               value: "true"
             # Publicação das páginas da vitrine pública do consultor (docs/specs/divulgacao-linkedin-consultor.md, 6.5): avisa o core-media ao ligar, desligar e trocar o endereço,
-            # e reconcilia por dia. DESLIGADA de propósito: só ligar com o core-media atualizado, o prefixo showcase/ servido (infra) e o token da Cloudflare.
+            # e reconcilia por dia. LIGADA em 2026-12-04, com o core-media atualizado, o prefixo showcase/ servido (CloudFront) e os Secrets de entrega do vídeo. Sem o token da Cloudflare, a retirada não limpa o cache.
             - name: Showcase__Publisher__Enabled
-              value: "false"
+              value: "true"
             - name: Showcase__VideoUrlBase
               value: "https://media-re.colocar-me.com.br/showcase"
             # A EXECUÇÃO da exclusão de conta do consultor (docs/specs/exclusao-de-conta-consultor.md, EC2): irreversível, DESLIGADA de propósito. Só ligar depois da EC3, da confirmação do contador (D-EC3) e de
