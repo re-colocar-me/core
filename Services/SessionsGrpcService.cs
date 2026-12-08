@@ -1,4 +1,5 @@
 using core.domain;
+using core.domain.Interfaces.Infrastructure;
 using core.domain.Interfaces.Services;
 using core.domain.Services.Sessions;
 using core.IoC;
@@ -41,6 +42,13 @@ namespace core.Services
         public override Task<defaultReply> EndSession(SesRequest request, ServerCallContext context)
             => Run(() => _sessions.EndAsync(ParseId(request.ScheduleId, "scheduleId"), ParseId(request.ProfileId, "profileId")));
 
+        public override Task<defaultReply> OpenRoom(SesRequest request, ServerCallContext context)
+            => Reply(async () =>
+            {
+                var room = await _sessions.OpenRoomAsync(ParseId(request.ScheduleId, "scheduleId"), ParseId(request.ProfileId, "profileId"), context.CancellationToken);
+                return new SesRoomReply { MeetingJson = room.MeetingJson, AttendeeJson = room.AttendeeJson, Session = Map(room.Session) };
+            });
+
         private static Guid ParseId(string value, string name)
             => Guid.TryParse(value, out var id) && id != Guid.Empty ? id : throw new ArgumentException($"{name} inválido.");
 
@@ -50,14 +58,16 @@ namespace core.Services
             Start = v.Start.ToString("O"), End = v.End.ToString("O"), OpensAt = v.OpensAt.ToString("O"), ClosesAt = v.ClosesAt.ToString("O"), CanJoin = v.CanJoin
         };
 
-        private async Task<defaultReply> Run(Func<Task<SessionView>> action)
+        private Task<defaultReply> Run(Func<Task<SessionView>> action) => Reply(async () => Map(await action()));
+
+        private async Task<defaultReply> Reply<T>(Func<Task<T>> action) where T : Google.Protobuf.IMessage
         {
             if (!_options.Enabled)
                 return Failure(501, "A sessão em vídeo ainda não está disponível.");
 
             try
             {
-                return new defaultReply { Data = Any.Pack(Map(await action())), Statuscode = Constants.SuccessStatusCode };
+                return new defaultReply { Data = Any.Pack(await action()), Statuscode = Constants.SuccessStatusCode };
             }
             catch (ArgumentException ex)
             {
@@ -67,6 +77,11 @@ namespace core.Services
             {
                 var code = ex.Error switch { SessionError.NotFound => 404, SessionError.NotAllowed => 403, SessionError.NotConfirmed => 409, SessionError.Closed => 410, SessionError.OutsideWindow => 425, _ => 400 };
                 return Failure(code, ex.Message);
+            }
+            catch (SessionRoomUnavailableException ex)
+            {
+                _logger.LogWarning(ex, "O serviço de vídeo não respondeu ao abrir a sala.");
+                return Failure(503, "O vídeo está indisponível agora. Tente de novo em instantes.");
             }
             catch (Exception ex)
             {

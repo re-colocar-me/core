@@ -153,6 +153,18 @@ public class SessionPostgresTests
         finally { await drop(); }
     }
 
+    private sealed class Rooms : core.domain.Interfaces.Infrastructure.ISessionRoomProvider
+    {
+        public List<string> Deleted { get; } = [];
+        public Task<core.domain.Interfaces.Infrastructure.SessionRoomTicket> JoinAsync(Guid sessionId, string? currentMeetingId, SessionActor actor, CancellationToken ct = default)
+            => Task.FromResult(new core.domain.Interfaces.Infrastructure.SessionRoomTicket("reuniao-1", "{}", "{}"));
+        public Task DeleteAsync(string meetingId, CancellationToken ct = default)
+        {
+            Deleted.Add(meetingId);
+            return Task.CompletedTask;
+        }
+    }
+
     [PostgresFact]
     public async Task Pelo_servico_uma_sessao_inteira_entra_conta_o_tempo_junto_e_o_job_fecha_como_realizada()
     {
@@ -164,7 +176,12 @@ public class SessionPostgresTests
 
             var clock = new Clock();
             await using var context = fresh();
-            var service = new SessionService(new SessionRepository(context), clock, new SessionConfiguration());
+            var rooms = new Rooms();
+            var service = new SessionService(new SessionRepository(context), clock, new SessionConfiguration(), rooms);
+
+            // A sala grava a reunião sem contar presença; depois de fechada a sessão, o job a apaga.
+            await service.OpenRoomAsync(scheduleId, consultantProfile);
+            await service.OpenRoomAsync(scheduleId, talent);
 
             await service.SignalAsync(scheduleId, consultantProfile, PresenceSignal.Join);
             await service.SignalAsync(scheduleId, talent, PresenceSignal.Join);
@@ -178,8 +195,13 @@ public class SessionPostgresTests
             clock.Now = StartUtc.AddMinutes(76);
             Assert.Equal(1, await service.CloseDueAsync());
 
+            Assert.Equal((1, 0), await service.ReleaseRoomsAsync());
+            Assert.Equal("reuniao-1", Assert.Single(rooms.Deleted));
+            Assert.Equal((0, 0), await service.ReleaseRoomsAsync());
+
             await using var check = fresh();
             var stored = await check.Sessions.AsNoTracking().SingleAsync();
+            Assert.Null(stored.ChimeMeetingId);
             Assert.Equal((31 * 60, SessionStatus.Completed, false, "system"), (stored.OverlapSeconds, stored.Status, stored.DropFlag, stored.OutcomeSetBy));
             Assert.Equal(["Closed", "Join", "Join"], (await check.SessionEvents.AsNoTracking().Select(e => e.Type).ToListAsync()).Order(StringComparer.Ordinal));
             Assert.Equal(0, await service.CloseDueAsync());

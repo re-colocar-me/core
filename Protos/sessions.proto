@@ -6,12 +6,14 @@ option csharp_namespace = "core";
 package sessions;
 
 // A sessão em vídeo (docs/specs/sessao-em-video-e-chat.md). Só os BFFs chamam, depois de conferir o JWT: profileId é o do token, NUNCA o que veio do cliente.
-// Códigos de erro: 400 pedido inválido; 403 não é quem pode; 404 não existe (ou não é sua); 409 horário não confirmado; 410 sessão já encerrada; 425 fora da janela da sala; 501 sessão desligada.
+// Códigos de erro: 503 vídeo indisponível (só em OpenRoom); 400 pedido inválido; 403 não é quem pode; 404 não existe (ou não é sua); 409 horário não confirmado; 410 sessão já encerrada; 425 fora da janela da sala; 501 sessão desligada.
 service Sessions {
   rpc GetSession (SesRequest) returns (common.defaultReply);
   rpc SignalSession (SesSignalRequest) returns (common.defaultReply);
   // "Encerrar sessão", só o consultor.
   rpc EndSession (SesRequest) returns (common.defaultReply);
+  // A sala de vídeo (SesRoomReply). Não registra presença: o cliente manda o sinal "join" quando conectar.
+  rpc OpenRoom (SesRequest) returns (common.defaultReply);
 }
 
 message SesRequest {
@@ -40,4 +42,11 @@ message SesSessionReply {
   string opensAt = 7;
   string closesAt = 8;
   bool canJoin = 9;
+}
+
+// meetingJson e attendeeJson vão direto ao SDK do navegador: uso único, nunca guardados nem registrados em log.
+message SesRoomReply {
+  string meetingJson = 1;
+  string attendeeJson = 2;
+  SesSessionReply session = 3;
 }

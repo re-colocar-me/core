@@ -16,6 +16,9 @@ namespace core.IoC
 
         /// <summary>De quantos em quantos segundos o job fecha as sessões cuja janela acabou. Piso de 10 s.</summary>
         public int CloseEverySeconds { get; set; } = 60;
+
+        /// <summary>O gRPC do <c>core-media</c>, onde ficam as salas de vídeo.</summary>
+        public string MediaAddress { get; set; } = "http://core-media:8081";
     }
 
     public static class SessionRegistration
@@ -26,6 +29,7 @@ namespace core.IoC
             services.Configure<SessionHostOptions>(section);
             services.AddSingleton(section.Get<SessionConfiguration>() ?? new SessionConfiguration());
             services.AddTransient<ISessionRepository, SessionRepository>();
+            services.AddTransient<ISessionRoomProvider, CoreMediaRoomProvider>();
             services.AddTransient<ISessionService, SessionService>();
             services.AddHostedService<SessionCloseJob>();
             return services;
@@ -67,9 +71,15 @@ namespace core.IoC
             try
             {
                 await using var scope = _scopes.CreateAsyncScope();
-                var closed = await scope.ServiceProvider.GetRequiredService<ISessionService>().CloseDueAsync();
+                var sessions = scope.ServiceProvider.GetRequiredService<ISessionService>();
+                var closed = await sessions.CloseDueAsync();
                 if (closed > 0)
                     _logger.LogInformation("{Count} sessões em vídeo encerradas.", closed);
+
+                // Reunião esquecida custa por minuto: apaga a sala de toda sessão já fechada.
+                var (released, failed) = await sessions.ReleaseRoomsAsync(ct);
+                if (released > 0 || failed > 0)
+                    _logger.LogInformation("Salas de vídeo apagadas: {Released}; ficaram para a próxima rodada: {Failed}.", released, failed);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {

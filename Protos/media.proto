@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+option csharp_namespace = "core_media.Grpc";
+
+package media;
+
+// CÓPIA da parte de salas de core-media/Protos/media.proto (o core só consome essa). Ao mudar lá, mudar aqui.
+service Rooms {
+  rpc JoinRoom (JoinRoomRequest) returns (JoinRoomReply);
+  rpc DeleteRoom (DeleteRoomRequest) returns (DeleteRoomReply);
+}
+
+message JoinRoomRequest {
+  string sessionId = 1;
+  string meetingId = 2;
+  string role = 3;
+}
+
+message JoinRoomReply {
+  string meetingId = 1;
+  string meetingJson = 2;
+  string attendeeJson = 3;
+}
+
+message DeleteRoomRequest {
+  string meetingId = 1;
+}
+
+message DeleteRoomReply {
+}

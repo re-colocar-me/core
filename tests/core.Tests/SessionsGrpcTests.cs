@@ -33,6 +33,19 @@ public class SessionsGrpcTests
         public Task<SessionView> GetAsync(Guid scheduleId, Guid profileId) => Answer($"get:{scheduleId}:{profileId}");
         public Task<SessionView> SignalAsync(Guid scheduleId, Guid profileId, PresenceSignal signal) => Answer(signal.ToString());
         public Task<SessionView> EndAsync(Guid scheduleId, Guid profileId) => Answer("end");
+        public Task<SessionRoomView> OpenRoomAsync(Guid scheduleId, Guid profileId, CancellationToken ct = default)
+        {
+            if (Throw is not null) throw Throw;
+            Calls.Add("room");
+            return Task.FromResult(new SessionRoomView("{reuniao}", "{participante}", new SessionView(SessionId, Schedule, SessionStatus.Open, SessionActor.Consultant, Start, Start.AddHours(1), Start.AddMinutes(-10), Start.AddMinutes(75), true)));
+        }
+
+        public Task<(int Released, int Failed)> ReleaseRoomsAsync(CancellationToken ct = default)
+        {
+            Calls.Add("release");
+            return Task.FromResult((0, 0));
+        }
+
         public Task<int> CloseDueAsync()
         {
             if (Throw is not null) throw Throw;
@@ -55,7 +68,7 @@ public class SessionsGrpcTests
         var grpc = Grpc(enabled: false);
         var ctx = TestServerCallContext.Create();
 
-        foreach (var reply in new[] { await grpc.GetSession(Request(), ctx), await grpc.SignalSession(Signal("join"), ctx), await grpc.EndSession(Request(), ctx) })
+        foreach (var reply in new[] { await grpc.GetSession(Request(), ctx), await grpc.SignalSession(Signal("join"), ctx), await grpc.EndSession(Request(), ctx), await grpc.OpenRoom(Request(), ctx) })
             Assert.Equal((501, 501), (reply.Statuscode, reply.Error.Code));
         Assert.Empty(_sessions.Calls);
     }
@@ -125,6 +138,28 @@ public class SessionsGrpcTests
         Assert.DoesNotContain("relation", reply.Error.Message);
     }
 
+    [Fact]
+    public async Task A_sala_vai_com_o_ticket_e_o_estado_e_o_video_fora_do_ar_e_503()
+    {
+        var reply = await Grpc().OpenRoom(Request(), TestServerCallContext.Create());
+        var data = reply.Data.Unpack<SesRoomReply>();
+        Assert.Equal((200, "{reuniao}", "{participante}", "consultant"), (reply.Statuscode, data.MeetingJson, data.AttendeeJson, data.Session.Role));
+
+        _sessions.Throw = new core.domain.Interfaces.Infrastructure.SessionRoomUnavailableException("connection refused core-media:8081");
+        var down = await Grpc().OpenRoom(Request(), TestServerCallContext.Create());
+        Assert.Equal((503, 503), (down.Statuscode, down.Error.Code));
+        Assert.DoesNotContain("core-media", down.Error.Message);
+    }
+
+    [Fact]
+    public async Task Sem_core_media_o_cliente_de_salas_responde_indisponivel_e_nao_outro_erro()
+    {
+        var rooms = new CoreMediaRoomProvider(Options.Create(new SessionHostOptions { MediaAddress = "http://127.0.0.1:1" }));
+
+        await Assert.ThrowsAsync<core.domain.Interfaces.Infrastructure.SessionRoomUnavailableException>(() => rooms.JoinAsync(Schedule, null, SessionActor.Talent));
+        await Assert.ThrowsAsync<core.domain.Interfaces.Infrastructure.SessionRoomUnavailableException>(() => rooms.DeleteAsync("m1"));
+    }
+
     private SessionCloseJob Job(bool enabled, int every = 60)
     {
         var provider = new ServiceCollection().AddSingleton<ISessionService>(_sessions).BuildServiceProvider();
@@ -144,7 +179,7 @@ public class SessionsGrpcTests
         await job.TickAsync(CancellationToken.None);                 // não lança
         _sessions.Throw = null;
         await job.TickAsync(CancellationToken.None);
-        Assert.Equal(["close"], _sessions.Calls);
+        Assert.Equal(["close", "release"], _sessions.Calls);
         Assert.Equal((TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(60)), (Job(true, 1).Interval, job.Interval));
     }
 
