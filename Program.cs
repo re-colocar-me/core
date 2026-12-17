@@ -235,6 +235,7 @@ app.MapGrpcService<coreServices.WelcomeVideoGrpc>();
 app.MapGrpcService<coreServices.ShowcaseGrpc>();
 app.MapGrpcService<coreServices.ModerationGrpcService>();
 app.MapGrpcService<coreServices.SessionsGrpcService>();
+app.MapGrpcService<coreServices.SessionOpsGrpcService>();
 app.MapGrpcService<coreServices.SettingsGrpcService>();
 app.MapGrpcService<coreServices.PonteMetricsGrpcService>();
 app.MapGrpcService<coreServices.ConsultantDeletionGrpcService>();

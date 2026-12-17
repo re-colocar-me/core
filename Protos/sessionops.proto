@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+import "Protos/common.proto";
+option csharp_namespace = "core";
+
+package sessionops;
+
+// A saúde das sessões em vídeo para a EQUIPE (docs/specs/sessao-em-video-e-chat.md, seção 6.5: indisponibilidade em massa). Só o core-backoffice chama isto, para o alerta de taxa alta de
+// falhas de entrada. Nada aqui identifica ninguém: só contagens. Desligada (Sessions:Enabled=false) responde 501.
+service SessionOps {
+  rpc GetJoinStats (SopJoinStatsRequest) returns (common.defaultReply);
+}
+
+message SopJoinStatsRequest {
+  // A janela, em minutos (o core limita entre 5 e 240).
+  int32 windowMinutes = 1;
+}
+
+message SopJoinStatsReply {
+  // Tentativas de entrada: um lado de uma sessão conta uma vez, mesmo com várias tentativas.
+  int32 attempts = 1;
+  // Os que falharam e não conseguiram entrar depois.
+  int32 failed = 2;
+  int32 windowMinutes = 3;
+}

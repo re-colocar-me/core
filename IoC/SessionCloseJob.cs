@@ -37,6 +37,8 @@ namespace core.IoC
             services.AddTransient<ISessionNoticeRepository, SessionNoticeRepository>();
             services.AddTransient<ISessionNoticeService, core.domain.Services.Sessions.SessionNoticeService>();
             services.AddHostedService<SessionNoticeJob>();
+            services.AddTransient<ISessionHealthRepository, SessionHealthRepository>();
+            services.AddTransient<core.domain.Services.Sessions.SessionHealthService>();
             return services;
         }
     }
