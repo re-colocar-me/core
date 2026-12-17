@@ -26,4 +26,20 @@ public class SessionNoticeQueryTests
         Assert.Contains("\"Status\" = 1", sql);          // horário confirmado
         Assert.Contains("\"Status\" = 0", sql);          // compra ativa
     }
+
+    [Fact]
+    public void A_consulta_dos_horarios_sem_toque_traduz_para_sql_e_so_pega_confirmado_de_compra_ativa_sem_sessao()
+    {
+        using var context = Context();
+
+        var sql = new SessionRepository(context).UntouchedEndedQuery(new DateTime(2026, 12, 17, 3, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 19, 3, 0, 0, DateTimeKind.Utc)).ToQueryString();
+
+        Assert.Contains("FROM \"Schedules\"", sql);
+        Assert.Contains("JOIN \"ServicePurchases\"", sql);
+        Assert.Contains("NOT EXISTS", sql);              // nenhuma sessão para o horário
+        Assert.Contains("\"Sessions\"", sql);
+        Assert.Contains("ORDER BY", sql);
+        Assert.Contains("\"Status\" = 1", sql);          // horário confirmado
+        Assert.Contains("\"Status\" = 0", sql);          // compra ativa
+    }
 }

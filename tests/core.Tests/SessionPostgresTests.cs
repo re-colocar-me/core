@@ -242,6 +242,67 @@ public class SessionPostgresTests
         finally { await drop(); }
     }
 
+    [PostgresFact]
+    public async Task O_fechamento_cria_a_falta_so_do_horario_sem_sessao_dentro_do_corte_e_a_avaliacao_passa_a_exigir_a_sessao_completada()
+    {
+        var (fresh, drop) = await CreateDatabaseAsync();
+        try
+        {
+            var wallNow = core.domain.Services.ReviewRules.SchedulesNow(DateTime.UtcNow);
+            var candidate = Guid.NewGuid();
+            var profile = Guid.NewGuid();
+            ServicePurchase Purchase(ServicePurchaseStatus status = ServicePurchaseStatus.Active) => new()
+            {
+                Id = Guid.NewGuid(), CandidateId = candidate, Candidate = new CandidateSnapshot { Name = new PersonName { FirstName = "Ana", LastName = "Lima" } }, ConsultantId = Guid.NewGuid(), OfferingId = Guid.NewGuid(),
+                ServiceName = "Mentoria", TotalSessions = 1, UnitPriceInLemonCoins = 10, TotalPriceInLemonCoins = 10, WalletDebitTransactionId = Guid.NewGuid(), Status = status
+            };
+            Schedule Schedule(Guid purchaseId, DateTime start, ScheduleStatus status = ScheduleStatus.Confirmed) => new()
+            {
+                Id = Guid.NewGuid(), OwnerId = profile, Recipient = new ScheduleRecipient { Name = new PersonName { FirstName = "Ana", LastName = "Lima" } }, StartTime = start, EndTime = start.AddMinutes(60),
+                Status = status, ServicePurchaseId = purchaseId
+            };
+            var active = Purchase();
+            var inactive = Purchase(ServicePurchaseStatus.Canceled);
+            var missed = Schedule(active.Id, wallNow.AddHours(-5));                          // passou, ninguém abriu a sala
+            var beforeCutoff = Schedule(active.Id, wallNow.AddDays(-5));                     // anterior ao corte: regra derivada
+            var recent = Schedule(active.Id, wallNow.AddMinutes(-20));                       // a janela ainda não fechou
+            var canceled = Schedule(active.Id, wallNow.AddHours(-6), ScheduleStatus.Canceled);
+            var ofInactive = Schedule(inactive.Id, wallNow.AddHours(-7));
+            var withSession = Schedule(active.Id, wallNow.AddHours(-8));                      // alguém abriu: o fechamento normal cuida
+            await using (var db = fresh())
+            {
+                db.ServicePurchases.AddRange(active, inactive);
+                db.Schedules.AddRange(missed, beforeCutoff, recent, canceled, ofInactive, withSession);
+                db.Sessions.Add(new Session
+                {
+                    Id = Guid.NewGuid(), ScheduleId = withSession.Id, ServicePurchaseId = active.Id, ConsultantId = active.ConsultantId, CandidateId = candidate, Status = SessionStatus.Open,
+                    ScheduledStart = withSession.StartTime.AddHours(3), ScheduledEnd = withSession.EndTime.AddHours(3)
+                });
+                await db.SaveChangesAsync();
+            }
+
+            var cutoff = DateTime.UtcNow.AddDays(-2);
+            var config = new SessionConfiguration { CountFromUtc = cutoff };
+            int created, again;
+            await using (var db = fresh()) created = await new SessionService(new SessionRepository(db), TimeProvider.System, config, new Rooms()).CloseDueAsync();
+            await using (var db = fresh()) again = await new SessionService(new SessionRepository(db), TimeProvider.System, config, new Rooms()).CloseDueAsync();
+
+            Assert.Equal((2, 0), (created, again));                                          // a falta criada e a sessão aberta antiga, fechada pelo caminho normal; repetir não cria de novo
+            await using var check = fresh();
+            var made = await check.Sessions.AsNoTracking().SingleAsync(x => x.ScheduleId == missed.Id);
+            Assert.Equal((SessionStatus.NoShowBoth, "system"), (made.Status, made.OutcomeSetBy));
+            Assert.NotNull(made.ClosedAt);
+            Assert.Equal(1, await check.SessionEvents.AsNoTracking().CountAsync(x => x.SessionId == made.Id && x.Type == "Closed"));
+            foreach (var untouched in new[] { beforeCutoff, recent, canceled, ofInactive })
+                Assert.False(await check.Sessions.AsNoTracking().AnyAsync(x => x.ScheduleId == untouched.Id), $"{untouched.Id} não devia ter sessão");
+
+            var reader = await new SessionOutcomeReader(check).GetByScheduleAsync([missed.Id, beforeCutoff.Id]);
+            Assert.Equal(new ScheduleSessionOutcome(SessionStatus.NoShowBoth, true), reader[missed.Id]);
+            Assert.False(reader.ContainsKey(beforeCutoff.Id));
+        }
+        finally { await drop(); }
+    }
+
     private sealed class Rooms : core.domain.Interfaces.Infrastructure.ISessionRoomProvider
     {
         public List<string> Deleted { get; } = [];
