@@ -42,4 +42,18 @@ public class SessionNoticeQueryTests
         Assert.Contains("\"Status\" = 1", sql);          // horário confirmado
         Assert.Contains("\"Status\" = 0", sql);          // compra ativa
     }
+
+    [Fact]
+    public void A_consulta_das_tratativas_a_mover_traduz_para_sql_e_so_olha_a_primeira_metade_do_funil_com_sessao_completada_e_fechada()
+    {
+        using var context = Context();
+
+        var sql = new SessionRepository(context).TratativasToAdvanceQuery().ToQueryString();
+
+        Assert.Contains("FROM \"Tratativas\"", sql);
+        Assert.Contains("EXISTS", sql);
+        Assert.Contains("\"Sessions\"", sql);
+        Assert.Contains("\"ClosedAt\" IS NOT NULL", sql);
+        Assert.Contains("\"ServicePurchaseId\" IS NOT NULL", sql);
+    }
 }

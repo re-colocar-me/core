@@ -303,6 +303,62 @@ public class SessionPostgresTests
         finally { await drop(); }
     }
 
+    [PostgresFact]
+    public async Task A_primeira_sessao_completada_move_a_tratativa_da_compra_para_processo_ativo_com_historico_e_so_ela()
+    {
+        var (fresh, drop) = await CreateDatabaseAsync();
+        try
+        {
+            var connection = Guid.NewGuid();
+            Tratativa Card(Guid? purchaseId, TratativaStage stage, bool bought = true)
+            {
+                var t = new Tratativa { Id = Guid.NewGuid(), ConnectionId = connection, ServicePurchaseId = purchaseId, Stage = stage };
+                if (bought) t.StageHistory.Add(new TratativaStageChange { Id = Guid.NewGuid(), TratativaId = t.Id, ToStage = TratativaStage.CompraRealizada });
+                return t;
+            }
+            Session Session(Guid purchaseId, SessionStatus status, bool closed) => new()
+            {
+                Id = Guid.NewGuid(), ScheduleId = Guid.NewGuid(), ServicePurchaseId = purchaseId, ConsultantId = Guid.NewGuid(), CandidateId = Guid.NewGuid(), Status = status,
+                ScheduledStart = StartUtc, ScheduledEnd = StartUtc.AddHours(1), ClosedAt = closed ? StartUtc.AddHours(2) : null
+            };
+            var (done, noShow, open, already, canceled, manual) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            var toMove = Card(done, TratativaStage.CompraRealizada);
+            var backToContact = Card(Guid.NewGuid(), TratativaStage.Contatado);                 // voltou na primeira metade: também entra, o histórico tem a compra
+            var noShowCard = Card(noShow, TratativaStage.CompraRealizada);
+            var openCard = Card(open, TratativaStage.CompraRealizada);
+            var alreadyCard = Card(already, TratativaStage.ProcessoSuspenso);
+            var canceledCard = Card(canceled, TratativaStage.Cancelado);
+            var manualCard = Card(null, TratativaStage.CompraRealizada);                        // sem compra vinculada (tratativa manual)
+            await using (var db = fresh())
+            {
+                db.Connections.Add(new Connection { Id = connection });
+                backToContact.ServicePurchaseId = Guid.NewGuid();
+                db.Tratativas.AddRange(toMove, backToContact, noShowCard, openCard, alreadyCard, canceledCard, manualCard);
+                db.Sessions.AddRange(Session(done, SessionStatus.Completed, true), Session(backToContact.ServicePurchaseId!.Value, SessionStatus.Completed, true), Session(noShow, SessionStatus.NoShowTalent, true),
+                    Session(open, SessionStatus.Completed, false), Session(already, SessionStatus.Completed, true), Session(canceled, SessionStatus.Completed, true));
+                await db.SaveChangesAsync();
+            }
+
+            int moved, again;
+            await using (var db = fresh()) moved = await new SessionRepository(db).AdvanceTratativasOfCompletedAsync(DateTime.UtcNow, 200);
+            await using (var db = fresh()) again = await new SessionRepository(db).AdvanceTratativasOfCompletedAsync(DateTime.UtcNow, 200);
+
+            Assert.Equal((2, 0), (moved, again));
+            await using var check = fresh();
+            var stages = await check.Tratativas.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Stage);
+            Assert.Equal(TratativaStage.ProcessoAtivo, stages[toMove.Id]);
+            Assert.Equal(TratativaStage.ProcessoAtivo, stages[backToContact.Id]);
+            Assert.Equal(TratativaStage.CompraRealizada, stages[noShowCard.Id]);
+            Assert.Equal(TratativaStage.CompraRealizada, stages[openCard.Id]);
+            Assert.Equal(TratativaStage.ProcessoSuspenso, stages[alreadyCard.Id]);
+            Assert.Equal(TratativaStage.Cancelado, stages[canceledCard.Id]);
+            Assert.Equal(TratativaStage.CompraRealizada, stages[manualCard.Id]);
+            var change = await check.TratativaStageChanges.AsNoTracking().SingleAsync(x => x.TratativaId == toMove.Id && x.ToStage == TratativaStage.ProcessoAtivo);
+            Assert.Equal(TratativaStage.CompraRealizada, change.FromStage);
+        }
+        finally { await drop(); }
+    }
+
     private sealed class Rooms : core.domain.Interfaces.Infrastructure.ISessionRoomProvider
     {
         public List<string> Deleted { get; } = [];
