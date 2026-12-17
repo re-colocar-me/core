@@ -15,11 +15,14 @@ public class SessionOpsTests
 {
     private sealed class Repo(params JoinAttemptEvent[] events) : ISessionHealthRepository
     {
+        public List<ConsultantNoShow> NoShows { get; } = [];
+        public Task<List<ConsultantNoShow>> ListConsultantNoShowsSinceAsync(DateTime sinceUtc, int take, CancellationToken ct = default) => Task.FromResult(NoShows.ToList());
         public Task<List<JoinAttemptEvent>> ListJoinAttemptsSinceAsync(DateTime sinceUtc, CancellationToken ct = default) => Task.FromResult(events.ToList());
     }
 
     private sealed class Boom : ISessionHealthRepository
     {
+        public Task<List<ConsultantNoShow>> ListConsultantNoShowsSinceAsync(DateTime sinceUtc, int take, CancellationToken ct = default) => throw new InvalidOperationException("banco fora do ar");
         public Task<List<JoinAttemptEvent>> ListJoinAttemptsSinceAsync(DateTime sinceUtc, CancellationToken ct = default) => throw new InvalidOperationException("banco fora do ar");
     }
 
@@ -86,5 +89,40 @@ public class SessionOpsTests
 
         Assert.Equal(500, reply.Statuscode);
         Assert.DoesNotContain("banco fora do ar", reply.Error.Message);
+    }
+
+    [Fact]
+    public void A_consulta_das_faltas_traduz_para_sql_e_so_pega_a_falta_de_consultor_ja_fechada_com_o_nome()
+    {
+        using var context = new ReColocarmeContext(new DbContextOptionsBuilder<ReColocarmeContext>().UseNpgsql("Host=localhost;Database=nao-existe;Username=x;Password=x").Options);
+
+        var sql = new SessionHealthRepository(context).NoShowsQuery(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc)).ToQueryString();
+
+        Assert.Contains("FROM \"Sessions\"", sql);
+        Assert.Contains("JOIN \"Consultants\"", sql);
+        Assert.Contains("\"ClosedAt\" IS NOT NULL", sql);
+        Assert.Contains("ORDER BY", sql);
+    }
+
+    [Fact]
+    public async Task As_faltas_desligada_respondem_501_e_ligada_devolvem_a_lista_e_o_erro_do_banco_vira_500()
+    {
+        var off = await Service(new Boom(), enabled: false).GetConsultantNoShows(new SopNoShowsRequest { WindowDays = 30 }, Context());
+        Assert.Equal(501, off.Statuscode);
+
+        var repo = new Repo();
+        var session = Guid.NewGuid();
+        var consultant = Guid.NewGuid();
+        repo.NoShows.Add(new ConsultantNoShow(session, consultant, "Carla Mendes", new DateTime(2026, 12, 10, 15, 0, 0)));
+        var ok = await Service(repo, enabled: true).GetConsultantNoShows(new SopNoShowsRequest { WindowDays = 30 }, Context());
+        Assert.Equal(200, ok.Statuscode);
+        var reply = ok.Data.Unpack<SopNoShowsReply>();
+        var item = Assert.Single(reply.Items);
+        Assert.Equal((session.ToString(), consultant.ToString(), "Carla Mendes", 30), (item.SessionId, item.ConsultantId, item.ConsultantName, reply.WindowDays));
+        Assert.StartsWith("2026-12-10T15:00:00", item.ClosedAt);
+
+        var boom = await Service(new Boom(), enabled: true).GetConsultantNoShows(new SopNoShowsRequest { WindowDays = 30 }, Context());
+        Assert.Equal(500, boom.Statuscode);
+        Assert.DoesNotContain("banco fora do ar", boom.Error.Message);
     }
 }

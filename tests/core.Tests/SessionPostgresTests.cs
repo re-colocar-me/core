@@ -359,6 +359,39 @@ public class SessionPostgresTests
         finally { await drop(); }
     }
 
+    [PostgresFact]
+    public async Task A_leitura_das_faltas_de_consultor_traz_so_a_falta_fechada_dentro_da_janela_com_o_nome()
+    {
+        var (fresh, drop) = await CreateDatabaseAsync();
+        try
+        {
+            var consultant = new core.domain.Entities.Consultant { Id = Guid.NewGuid(), ProfileId = Guid.NewGuid(), Name = new PersonName { FirstName = "Carla", LastName = "Mendes" } };
+            Session Session(SessionStatus status, DateTime? closedAt) => new()
+            {
+                Id = Guid.NewGuid(), ScheduleId = Guid.NewGuid(), ServicePurchaseId = Guid.NewGuid(), ConsultantId = consultant.Id, CandidateId = Guid.NewGuid(), Status = status,
+                ScheduledStart = StartUtc, ScheduledEnd = StartUtc.AddHours(1), ClosedAt = closedAt
+            };
+            var now = DateTime.UtcNow;
+            var recent = Session(SessionStatus.NoShowConsultant, now.AddDays(-2));
+            var old = Session(SessionStatus.NoShowConsultant, now.AddDays(-40));
+            var open = Session(SessionStatus.NoShowConsultant, null);
+            var talentFault = Session(SessionStatus.NoShowTalent, now.AddDays(-1));
+            await using (var db = fresh())
+            {
+                db.Consultants.Add(consultant);
+                db.Sessions.AddRange(recent, old, open, talentFault);
+                await db.SaveChangesAsync();
+            }
+
+            await using var check = fresh();
+            var items = await new SessionHealthRepository(check).ListConsultantNoShowsSinceAsync(now.AddDays(-30), 500);
+
+            var item = Assert.Single(items);
+            Assert.Equal((recent.Id, consultant.Id, "Carla Mendes"), (item.SessionId, item.ConsultantId, item.ConsultantName));
+        }
+        finally { await drop(); }
+    }
+
     private sealed class Rooms : core.domain.Interfaces.Infrastructure.ISessionRoomProvider
     {
         public List<string> Deleted { get; } = [];

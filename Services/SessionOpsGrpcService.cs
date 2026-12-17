@@ -24,6 +24,29 @@ namespace core.Services
             _logger = logger;
         }
 
+        public override async Task<defaultReply> GetConsultantNoShows(SopNoShowsRequest request, ServerCallContext context)
+        {
+            if (!_options.Enabled)
+                return new defaultReply { Statuscode = 501, Error = new error { Code = 501, Message = "A sessão em vídeo está desligada." } };
+
+            try
+            {
+                var items = await _health.ConsultantNoShowsAsync(request.WindowDays, context.CancellationToken);
+                var reply = new SopNoShowsReply { WindowDays = Math.Clamp(request.WindowDays, SessionHealthService.MinNoShowWindowDays, SessionHealthService.MaxNoShowWindowDays) };
+                reply.Items.AddRange(items.Select(x => new SopNoShow
+                {
+                    SessionId = x.SessionId.ToString(), ConsultantId = x.ConsultantId.ToString(), ConsultantName = x.ConsultantName,
+                    ClosedAt = DateTime.SpecifyKind(x.ClosedAt, DateTimeKind.Utc).ToString("O")
+                }));
+                return new defaultReply { Statuscode = Constants.SuccessStatusCode, Data = Any.Pack(reply) };
+            }
+            catch (Exception ex) when (!context.CancellationToken.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "Falha ao listar as faltas de consultor nas sessões em vídeo.");
+                return new defaultReply { Statuscode = 500, Error = new error { Code = 500, Message = "Não foi possível listar as faltas agora." } };
+            }
+        }
+
         public override async Task<defaultReply> GetJoinStats(SopJoinStatsRequest request, ServerCallContext context)
         {
             if (!_options.Enabled)

@@ -9,6 +9,8 @@ package sessionops;
 // falhas de entrada. Nada aqui identifica ninguém: só contagens. Desligada (Sessions:Enabled=false) responde 501.
 service SessionOps {
   rpc GetJoinStats (SopJoinStatsRequest) returns (common.defaultReply);
+  // As faltas de consultor (NoShowConsultant fechadas) dos últimos N dias, para o alerta de falta e a revisão em 3 faltas em 30 dias (D-SV4).
+  rpc GetConsultantNoShows (SopNoShowsRequest) returns (common.defaultReply);
 }
 
 message SopJoinStatsRequest {
@@ -22,4 +24,23 @@ message SopJoinStatsReply {
   // Os que falharam e não conseguiram entrar depois.
   int32 failed = 2;
   int32 windowMinutes = 3;
+}
+
+message SopNoShowsRequest {
+  // A janela, em dias (o core limita entre 1 e 90).
+  int32 windowDays = 1;
+}
+
+message SopNoShow {
+  string sessionId = 1;
+  string consultantId = 2;
+  // O nome de exibição do consultor, para a equipe saber de quem se trata.
+  string consultantName = 3;
+  // Quando a sessão fechou, ISO 8601 em UTC.
+  string closedAt = 4;
+}
+
+message SopNoShowsReply {
+  repeated SopNoShow items = 1;
+  int32 windowDays = 2;
 }
