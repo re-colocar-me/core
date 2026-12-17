@@ -46,6 +46,8 @@ public class SessionsGrpcTests
             return Task.FromResult((0, 0));
         }
 
+        public Task<int> ApplyEventRetentionAsync(CancellationToken ct = default) => Task.FromResult(0);
+
         public Task<int> CloseDueAsync()
         {
             if (Throw is not null) throw Throw;

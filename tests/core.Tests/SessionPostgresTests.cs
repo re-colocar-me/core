@@ -204,6 +204,44 @@ public class SessionPostgresTests
         finally { await drop(); }
     }
 
+    [PostgresFact]
+    public async Task A_retencao_apaga_so_a_trilha_velha_de_sessao_fechada_e_mantem_a_linha_a_trilha_nova_e_a_de_sessao_aberta()
+    {
+        var (fresh, drop) = await CreateDatabaseAsync();
+        try
+        {
+            var cutoff = DateTime.UtcNow.AddDays(-90);
+            Session Session(bool closed) => new()
+            {
+                Id = Guid.NewGuid(), ScheduleId = Guid.NewGuid(), ServicePurchaseId = Guid.NewGuid(), ConsultantId = Guid.NewGuid(), CandidateId = Guid.NewGuid(),
+                Status = closed ? SessionStatus.Completed : SessionStatus.Open, ScheduledStart = StartUtc, ScheduledEnd = StartUtc.AddHours(1), ClosedAt = closed ? StartUtc.AddHours(2) : null
+            };
+            SessionEvent Event(Session s, DateTime at) => new() { Id = Guid.NewGuid(), SessionId = s.Id, Actor = "talent", Type = "Join", At = at };
+            var closedSession = Session(true);
+            var openSession = Session(false);
+            var oldOfClosed = Event(closedSession, cutoff.AddDays(-1));
+            var newOfClosed = Event(closedSession, cutoff.AddDays(1));
+            var oldOfOpen = Event(openSession, cutoff.AddDays(-1));
+            await using (var db = fresh())
+            {
+                db.Sessions.AddRange(closedSession, openSession);
+                db.SessionEvents.AddRange(oldOfClosed, newOfClosed, oldOfOpen);
+                await db.SaveChangesAsync();
+            }
+
+            int removed, again;
+            await using (var db = fresh()) removed = await new SessionRepository(db).DeleteEventsBeforeAsync(cutoff);
+            await using (var db = fresh()) again = await new SessionRepository(db).DeleteEventsBeforeAsync(cutoff);
+
+            Assert.Equal((1, 0), (removed, again));
+            await using var check = fresh();
+            var left = await check.SessionEvents.AsNoTracking().Select(x => x.Id).ToListAsync();
+            Assert.Equal([newOfClosed.Id, oldOfOpen.Id], left.OrderBy(x => x == newOfClosed.Id ? 0 : 1).ToList());
+            Assert.Equal(2, await check.Sessions.AsNoTracking().CountAsync());
+        }
+        finally { await drop(); }
+    }
+
     private sealed class Rooms : core.domain.Interfaces.Infrastructure.ISessionRoomProvider
     {
         public List<string> Deleted { get; } = [];

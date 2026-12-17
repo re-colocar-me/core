@@ -32,6 +32,7 @@ namespace core.IoC
             services.AddTransient<ISessionRoomProvider, CoreMediaRoomProvider>();
             services.AddTransient<ISessionService, SessionService>();
             services.AddHostedService<SessionCloseJob>();
+            services.AddHostedService<SessionRetentionJob>();
             return services;
         }
     }
@@ -84,6 +85,78 @@ namespace core.IoC
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 _logger.LogError(ex, "Falha ao encerrar sessões em vídeo; nova tentativa em {Seconds} s.", Interval.TotalSeconds);
+            }
+        }
+    }
+}
+
+namespace core.IoC
+{
+    /// <summary>
+    /// A retenção da trilha de eventos das sessões em vídeo (docs/specs/sessao-em-video-e-chat.md, seções 16 e 29 (c)), uma vez por dia: apaga os eventos de <b>sessões já fechadas</b> mais velhos que
+    /// <c>Sessions:EventRetentionDays</c> (90 por padrão). A linha da sessão fica (resultado e contagens). Só roda com <c>Sessions:Enabled=true</c> (sem ela as tabelas podem nem existir); é
+    /// <b>ligada por padrão</b> (é obrigação de privacidade) e <c>SessionRetention:Enabled=false</c> a desliga. Uma falha vira log e a rodada seguinte retoma; nunca derruba o host.
+    /// </summary>
+    public class SessionRetentionJob : BackgroundService
+    {
+        public const string EnabledKey = "SessionRetention:Enabled";
+        public static readonly TimeSpan Interval = TimeSpan.FromHours(24);
+        /// <summary>Depois de subir, espera um pouco: o core acaba de iniciar e a retenção não tem pressa.</summary>
+        public static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(5);
+
+        private readonly IServiceScopeFactory _scopes;
+        private readonly SessionHostOptions _options;
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<SessionRetentionJob> _logger;
+
+        public SessionRetentionJob(IServiceScopeFactory scopes, IOptions<SessionHostOptions> options, IConfiguration configuration, ILogger<SessionRetentionJob> logger)
+        {
+            _scopes = scopes;
+            _options = options.Value;
+            _configuration = configuration;
+            _logger = logger;
+        }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            if (!_options.Enabled) return;
+
+            try { await Task.Delay(StartupDelay, stoppingToken); }
+            catch (OperationCanceledException) { return; }
+
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                await TickAsync(stoppingToken);
+                try { await Task.Delay(Interval, stoppingToken); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+
+        /// <summary>Uma rodada. Só um <c>false</c> explícito desliga (chave ausente ou valor inválido usam o padrão, que é ligado). Devolve quantos eventos saíram, ou nulo se não rodou.</summary>
+        public async Task<int?> TickAsync(CancellationToken ct)
+        {
+            if (bool.TryParse(_configuration[EnabledKey], out var enabled) && !enabled)
+            {
+                _logger.LogInformation("A retenção da trilha das sessões em vídeo está desligada ({Key}=false).", EnabledKey);
+                return null;
+            }
+
+            try
+            {
+                await using var scope = _scopes.CreateAsyncScope();
+                var removed = await scope.ServiceProvider.GetRequiredService<ISessionService>().ApplyEventRetentionAsync(ct);
+                if (removed > 0)
+                    _logger.LogInformation("Retenção das sessões em vídeo: {Count} eventos apagados.", removed);
+                return removed;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return null;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Falha na retenção da trilha das sessões em vídeo; nova tentativa em {Hours} h.", Interval.TotalHours);
+                return null;
             }
         }
     }
