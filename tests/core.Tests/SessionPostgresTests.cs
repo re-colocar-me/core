@@ -1,4 +1,5 @@
 using core.domain.Entities;
+using core.domain.Interfaces.Infrastructure;
 using core.domain.Enums;
 using core.domain.Services.Sessions;
 using core.infrastructure;
@@ -149,6 +150,56 @@ public class SessionPostgresTests
             Assert.Equal((SessionStatus.Completed, 2000, (string?)null), (kept.Status, kept.OverlapSeconds, kept.ChimeMeetingId));
             Assert.Equal(theirs.Id, Assert.Single(await check.SessionEvents.AsNoTracking().ToListAsync()).SessionId);
             Assert.Equal("reuniao-1", (await check.Sessions.AsNoTracking().SingleAsync(x => x.Id == theirs.Id)).ChimeMeetingId);
+        }
+        finally { await drop(); }
+    }
+
+    [PostgresFact]
+    public async Task A_exclusao_do_talento_cancela_so_o_horario_que_ainda_nao_comecou_avisa_o_consultor_uma_vez_e_nao_toca_nos_de_outra_pessoa()
+    {
+        var (fresh, drop) = await CreateDatabaseAsync();
+        try
+        {
+            var talent = Guid.NewGuid();
+            var consultantProfile = Guid.NewGuid();
+            var wallNow = core.domain.Services.ReviewRules.SchedulesNow(DateTime.UtcNow);
+            ServicePurchase Purchase(Guid candidate) => new()
+            {
+                Id = Guid.NewGuid(), CandidateId = candidate, Candidate = new CandidateSnapshot { Name = new PersonName { FirstName = "Ana", LastName = "Lima" } }, ConsultantId = Guid.NewGuid(), OfferingId = Guid.NewGuid(),
+                ServiceName = "Mentoria", TotalSessions = 1, UnitPriceInLemonCoins = 10, TotalPriceInLemonCoins = 10, WalletDebitTransactionId = Guid.NewGuid()
+            };
+            Schedule Schedule(Guid purchaseId, DateTime start, ScheduleStatus status = ScheduleStatus.Confirmed) => new()
+            {
+                Id = Guid.NewGuid(), OwnerId = consultantProfile, Recipient = new ScheduleRecipient { Name = new PersonName { FirstName = "Ana", LastName = "Lima" } }, StartTime = start, EndTime = start.AddMinutes(60),
+                Status = status, ServicePurchaseId = purchaseId
+            };
+            var mine = Purchase(talent);
+            var others = Purchase(Guid.NewGuid());
+            var future = Schedule(mine.Id, wallNow.AddDays(2));
+            var started = Schedule(mine.Id, wallNow.AddMinutes(-10));
+            var alreadyCanceled = Schedule(mine.Id, wallNow.AddDays(3), ScheduleStatus.Canceled);
+            var theirs = Schedule(others.Id, wallNow.AddDays(2));
+            await using (var db = fresh())
+            {
+                db.ServicePurchases.AddRange(mine, others);
+                db.Schedules.AddRange(future, started, alreadyCanceled, theirs);
+                await db.SaveChangesAsync();
+            }
+
+            AccountErasureReport report;
+            await using (var db = fresh()) report = await new AccountErasureRepository(db).EraseTalentAsync(talent);
+            await using (var db = fresh()) await new AccountErasureRepository(db).EraseTalentAsync(talent);
+
+            Assert.Equal(1, report.SchedulesCanceled);
+            await using var check = fresh();
+            async Task<ScheduleStatus> StatusOf(Guid id) => (await check.Schedules.AsNoTracking().SingleAsync(x => x.Id == id)).Status;
+            Assert.Equal(ScheduleStatus.Canceled, await StatusOf(future.Id));
+            Assert.Equal(ScheduleStatus.Confirmed, await StatusOf(started.Id));
+            Assert.Equal(ScheduleStatus.Canceled, await StatusOf(alreadyCanceled.Id));
+            Assert.Equal(ScheduleStatus.Confirmed, await StatusOf(theirs.Id));
+            var notice = Assert.Single(await check.Notifications.AsNoTracking().Where(x => x.Owner == consultantProfile).ToListAsync());
+            Assert.Equal("Sessão cancelada", notice.Title);
+            Assert.Contains("Mentoria", notice.Body);
         }
         finally { await drop(); }
     }
