@@ -1,5 +1,6 @@
 using core.domain.Entities;
 using core.domain.Enums;
+using core.domain.Services.Showcase;
 using core.infrastructure;
 using core.infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -468,6 +469,45 @@ public class ConsultantErasurePostgresTests
             Assert.Equal((SessionStatus.NoShowTalent, 7, 2, 1, (string?)null), (kept.Status, kept.OverlapSeconds, kept.Consultant.Connections, kept.Consultant.Reconnects, kept.ChimeMeetingId));
             Assert.Equal(theirs.Id, Assert.Single(await check.SessionEvents.AsNoTracking().ToListAsync()).SessionId);
             Assert.Equal("reuniao-1", (await check.Sessions.AsNoTracking().SingleAsync(x => x.Id == theirs.Id)).ChimeMeetingId);
+        }
+        finally { await drop(); }
+    }
+
+    [PostgresFact]
+    public async Task A_vitrine_inutilizada_guarda_so_o_hash_do_endereco_que_segue_reservado_some_das_listas_e_nao_toca_na_vitrine_de_outro_consultor()
+    {
+        var (setup, fresh, drop) = await CreateDatabaseAsync();
+        try
+        {
+            var target = await SeedAsync(setup, "marina@exemplo.com", "Marina", withLead: false);
+            var other = await SeedAsync(setup, "outro@exemplo.com", "Outro", withLead: false);
+            setup.ConsultantShowcases.AddRange(
+                new ConsultantShowcase { ConsultantId = target.ConsultantId, Slug = "marina-souza", Enabled = true, SlugEdited = true, ConsentAt = Now.AddDays(-5), ConsentVersion = "2026-12-04", UpdatedAt = Now.AddDays(-5) },
+                new ConsultantShowcase { ConsultantId = other.ConsultantId, Slug = "outro-costa", Enabled = true, SlugEdited = false, ConsentAt = Now.AddDays(-4), ConsentVersion = "2026-12-04", UpdatedAt = Now.AddDays(-4) });
+            await setup.SaveChangesAsync();
+
+            await using (var db = fresh()) Assert.Equal("marina-souza", await new ShowcaseErasureRepository(db).FindSlugAsync(target.ProfileId));
+            await using (var db = fresh()) Assert.Equal(1, await new ShowcaseErasureRepository(db).DisableAsync(target.ProfileId, Now));
+            await using (var db = fresh()) Assert.Equal(0, await new ShowcaseErasureRepository(db).DisableAsync(target.ProfileId, Now.AddMinutes(1)));   // repetir não muda nada
+            await using (var db = fresh()) Assert.Null(await new ShowcaseErasureRepository(db).FindSlugAsync(target.ProfileId));
+
+            await using var check = fresh();
+            var mine = await check.ConsultantShowcases.AsNoTracking().SingleAsync(x => x.ConsultantId == target.ConsultantId);
+            Assert.Equal(ShowcaseRules.RetiredSlugFor("marina-souza"), mine.Slug);          // só o hash: o nome não fica
+            Assert.False(mine.Enabled);
+            Assert.Null(mine.ConsentAt);
+            Assert.Null(mine.ConsentVersion);
+
+            var theirs = await check.ConsultantShowcases.AsNoTracking().SingleAsync(x => x.ConsultantId == other.ConsultantId);
+            Assert.Equal(("outro-costa", true, true), (theirs.Slug, theirs.Enabled, theirs.ConsentAt is not null));                                 // a do outro consultor ficou intacta
+
+            var repository = new ShowcaseRepository(check);
+            Assert.True(await repository.SlugTakenAsync("marina-souza", other.ConsultantId));          // o endereço continua reservado, por mais que o nome tenha saído
+            Assert.True(await repository.SlugTakenAsync("Marina-Souza".ToLowerInvariant(), Guid.NewGuid()));
+            Assert.False(await repository.SlugTakenAsync("livre-para-todos", other.ConsultantId));
+            Assert.Equal(["outro-costa"], (await repository.ListEnabledAsync()).Select(x => x.Slug).ToArray());
+            Assert.Empty(await repository.ListDisabledAsync());                                        // a inutilizada não vai para a conferência diária de "fora do ar"
+            Assert.Null(await repository.GetBySlugAsync("marina-souza"));                              // e nenhuma página a encontra pelo endereço
         }
         finally { await drop(); }
     }

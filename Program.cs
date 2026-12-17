@@ -163,6 +163,9 @@ builder.Services.AddTransient<core.domain.Services.Showcase.IShowcasePageService
 builder.Services.AddSingleton(core.IoC.ShowcasePublishing.DeliveryFrom(builder.Configuration));
 builder.Services.AddTransient<core.domain.Interfaces.EventPublishers.IShowcaseEventPublisher, core.infrastructure.Publishers.ShowcaseEventPublisher>();
 builder.Services.AddTransient<core.domain.Services.Showcase.IShowcasePublisher, core.domain.Services.Showcase.ShowcasePublisher>();
+// A vitrine na exclusão de conta do consultor (EC7): retira a página e apaga o registro (endereço e consentimento) ao executar a exclusão.
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcaseErasureRepository, core.infrastructure.Repositories.ShowcaseErasureRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.Services.IConsultantShowcaseEraser, core.domain.Services.Showcase.ShowcaseEraser>();
 builder.Services.AddHostedService<core.IoC.ShowcaseReconcileJob>();
 builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoMaintenanceJob>();
 
