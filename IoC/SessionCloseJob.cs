@@ -33,6 +33,10 @@ namespace core.IoC
             services.AddTransient<ISessionService, SessionService>();
             services.AddHostedService<SessionCloseJob>();
             services.AddHostedService<SessionRetentionJob>();
+            services.AddSingleton<core.domain.Services.Sessions.SessionNoticeMemory>();
+            services.AddTransient<ISessionNoticeRepository, SessionNoticeRepository>();
+            services.AddTransient<ISessionNoticeService, core.domain.Services.Sessions.SessionNoticeService>();
+            services.AddHostedService<SessionNoticeJob>();
             return services;
         }
     }
@@ -156,6 +160,80 @@ namespace core.IoC
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Falha na retenção da trilha das sessões em vídeo; nova tentativa em {Hours} h.", Interval.TotalHours);
+                return null;
+            }
+        }
+    }
+}
+
+namespace core.IoC
+{
+    /// <summary>
+    /// Os avisos da sessão em vídeo (docs/specs/sessao-em-video-e-chat.md, seção 10), a cada minuto: lembretes de 24 h e 1 h, sala aberta, "quem você atende já pode estar na sala", falta e o pedido de
+    /// avaliação. Só roda com <c>Sessions:Enabled=true</c> <b>e</b> <c>SessionNotices:Enabled=true</c> (desligada por padrão): publicar o código não manda aviso nenhum até alguém ligar de propósito,
+    /// depois de os 13 tipos estarem publicados no catálogo do motor (o motor falha fechado para um tipo que não existe). Valor que não é <c>true</c> ou <c>false</c> conta como desligado. Uma falha não
+    /// derruba o host; o RabbitMQ fora do ar vira log e a rodada seguinte tenta de novo, sem duplicar (a chave de idempotência é o aviso).
+    /// </summary>
+    public class SessionNoticeJob : BackgroundService
+    {
+        public const string EnabledKey = "SessionNotices:Enabled";
+        public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+
+        private readonly IServiceScopeFactory _scopes;
+        private readonly SessionHostOptions _options;
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<SessionNoticeJob> _logger;
+        private bool _loggedDisabled;
+
+        public SessionNoticeJob(IServiceScopeFactory scopes, IOptions<SessionHostOptions> options, IConfiguration configuration, ILogger<SessionNoticeJob> logger)
+        {
+            _scopes = scopes;
+            _options = options.Value;
+            _configuration = configuration;
+            _logger = logger;
+        }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            if (!_options.Enabled) return;
+
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                await TickAsync(stoppingToken);
+                try { await Task.Delay(Interval, stoppingToken); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+
+        /// <summary>Uma rodada. Lê a chave a cada vez.</summary>
+        public async Task<SessionNoticeRun?> TickAsync(CancellationToken ct)
+        {
+            if (!(bool.TryParse(_configuration[EnabledKey], out var enabled) && enabled))
+            {
+                if (!_loggedDisabled)
+                    _logger.LogInformation("Os avisos da sessão em vídeo estão desligados ({Key}=false).", EnabledKey);
+                _loggedDisabled = true;
+                return null;
+            }
+            _loggedDisabled = false;
+
+            try
+            {
+                await using var scope = _scopes.CreateAsyncScope();
+                var run = await scope.ServiceProvider.GetRequiredService<ISessionNoticeService>().PublishDueAsync(ct);
+                if (run.Published > 0)
+                    _logger.LogInformation("Avisos da sessão em vídeo: {Published} publicados.", run.Published);
+                if (run.Interrupted)
+                    _logger.LogWarning("Os avisos da sessão em vídeo pararam no meio: o RabbitMQ não guardou a mensagem. O resto sai na próxima rodada.");
+                return run;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return null;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Falha nos avisos da sessão em vídeo; nova tentativa em {Minutes} min.", Interval.TotalMinutes);
                 return null;
             }
         }
