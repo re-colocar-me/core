@@ -61,7 +61,8 @@ public class ConsultantVisibilityTests
     public void Cada_listagem_de_consultores_para_talentos_usa_o_filtro_central(string relativePath, string method)
     {
         var root = FindRepositoryRoot();
-        var source = File.ReadAllText(Path.Combine(root, relativePath));
+        // Os caminhos acima usam barra invertida; no Linux (CI) ela não é separador.
+        var source = File.ReadAllText(Path.Combine(root, relativePath.Replace('\\', Path.DirectorySeparatorChar)));
         var start = source.IndexOf(method, StringComparison.Ordinal);
         Assert.True(start >= 0, $"{method} não encontrado");
         var body = source[start..Math.Min(source.Length, start + 900)];
