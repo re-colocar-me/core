@@ -17,10 +17,8 @@ namespace core.Services
             _service = service;
         }
 
-        public override async Task<defaultReply> GetPendingTutorial(GetPendingTutorialRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetPendingTutorial(GetPendingTutorialRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var audience = Enum.Parse<TutorialAudience>(request.Audience, ignoreCase: true);
                 var pending = await _service.GetPendingFlowAsync(Guid.Parse(request.OwnerId), audience);
@@ -35,19 +33,10 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> ListTutorials(ListTutorialsRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> ListTutorials(ListTutorialsRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var audience = Enum.Parse<TutorialAudience>(request.Audience, ignoreCase: true);
                 var flows = await _service.ListFlowsAsync(audience);
@@ -57,19 +46,10 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetTutorialFlow(GetTutorialFlowRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetTutorialFlow(GetTutorialFlowRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var flow = await _service.GetFlowAsync(request.FlowId);
                 if (flow is null)
@@ -79,19 +59,10 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> RecordTutorialProgress(RecordTutorialProgressRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> RecordTutorialProgress(RecordTutorialProgressRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var eventType = Enum.Parse<TutorialEventType>(request.Event, ignoreCase: true);
                 await _service.RecordProgressAsync(
@@ -103,14 +74,7 @@ namespace core.Services
                     request.HasMetadata ? request.Metadata : null);
 
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
 
         private static tutorialFlow MapFlow(TutorialFlow flow)
         {

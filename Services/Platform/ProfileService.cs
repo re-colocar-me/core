@@ -17,29 +17,15 @@ namespace core.Services
             _resumeSuggestionService = resumeSuggestionService;
         }
 
-        public override async Task<defaultReply> SetBio(SetBioRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetBio(SetBioRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _service.SetBio(Guid.Parse(request.OwnerId), request.Text);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetFullProfile(GetFullProfileRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetFullProfile(GetFullProfileRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var response = await _service.GetFullProfile(Guid.Parse(request.OwnerId));
 
@@ -63,61 +49,25 @@ namespace core.Services
 
                 reply.Data = Any.Pack(data);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SuggestBio(GetFullProfileRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SuggestBio(GetFullProfileRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var suggestedText = await _resumeSuggestionService.SuggestBioAsync(Guid.Parse(request.OwnerId));
                 reply.Data = Any.Pack(new SuggestBioReply { SuggestedText = suggestedText });
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> AcceptTerms(AcceptTermsRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> AcceptTerms(AcceptTermsRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _service.AcceptTermsAsync(Guid.Parse(request.OwnerId), request.Version);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SetAdditionalData(SetAdditionalDataRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetAdditionalData(SetAdditionalDataRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _service.SetAdditionalData(Guid.Parse(request.OwnerId), new()
                 {
@@ -126,16 +76,6 @@ namespace core.Services
                     telephone = new Telephone(request.TelephoneCountryCode, request.TelephoneAreaCode, request.TelephoneNumber)
                 });
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-            return reply;
-        }
+            });
     }
 }

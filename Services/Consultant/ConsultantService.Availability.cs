@@ -39,10 +39,8 @@ namespace core.Services
             return reply;
         }
 
-        public override async Task<defaultReply> GetAvailabiltyListByOwner(GetAvailabiltyListByOwnerRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetAvailabiltyListByOwner(GetAvailabiltyListByOwnerRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var list = await _scheduleService.GetAvailabiltyListByOwner(Guid.Parse(request.OwnerId));
 
@@ -74,42 +72,17 @@ namespace core.Services
                 }
 
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception ex)
-            {
+            });
 
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-            return reply;
-        }
-
-        public override async Task<defaultReply> DeleteAvailability(DeleteAvailabilityRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> DeleteAvailability(DeleteAvailabilityRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _scheduleService.RemoveAvailability(Guid.Parse(request.Availabilityid), Guid.Parse(request.Ownerid));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SetSporadicAvailability(SetSporadicAvailabilityRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetSporadicAvailability(SetSporadicAvailabilityRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _scheduleService.SetSporadicAvailability(Guid.Parse(request.OwnerId),
                                                                 DateOnly.Parse(request.Date),
@@ -119,22 +92,10 @@ namespace core.Services
                                                                 Guid.Parse(request.ServiceId),
                                                                 request.HasPriceOverrideInLemonCoins ? request.PriceOverrideInLemonCoins : null);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetSporadicAvailabilityListByOwner(OwnerIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetSporadicAvailabilityListByOwner(OwnerIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var list = await _scheduleService.GetSporadicAvailabilityByOwner(Guid.Parse(request.OwnerId));
                 var data = new GetSporadicAvailabilityListByOwnerReply();
@@ -158,36 +119,14 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> DeleteSporadicAvailability(DeleteAvailabilityRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> DeleteSporadicAvailability(DeleteAvailabilityRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _scheduleService.RemoveSporadicAvailability(Guid.Parse(request.Availabilityid), Guid.Parse(request.Ownerid));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
     }
 
 

@@ -38,10 +38,8 @@ namespace core.Services
             return reply;
         }
 
-        public override async Task<defaultReply> ListLeads(ListLeadsRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> ListLeads(ListLeadsRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 if (!Enum.TryParse<LeadKind>(request.Kind, ignoreCase: true, out var kind))
                     throw new ArgumentException("Tipo de lead inválido.");
@@ -71,13 +69,6 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
     }
 }

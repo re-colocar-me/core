@@ -13,10 +13,8 @@ namespace core.Services
     {
 
 
-        public override async Task<defaultReply> GetSchedules(OwnerIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetSchedules(OwnerIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var response = await _scheduleService.GetSchedule(Guid.Parse(request.OwnerId));
                 var data = new GetScheduleReply();
@@ -44,61 +42,27 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> CancelSchedule(ChangeScheduleStatusRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> CancelSchedule(ChangeScheduleStatusRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var scheduleIds = request.IdList.Select(x => Guid.Parse(x));
                 foreach (var id in scheduleIds)
                     await _scheduleService.UpdateStatus(id, ScheduleStatus.Canceled);
 
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> ConfirmSchedule(ChangeScheduleStatusRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> ConfirmSchedule(ChangeScheduleStatusRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var scheduleIds = request.IdList.Select(x => Guid.Parse(x));
                 foreach (var id in scheduleIds)
                     await _scheduleService.UpdateStatus(id, ScheduleStatus.Confirmed);
 
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
     }
 
 

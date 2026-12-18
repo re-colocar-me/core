@@ -13,48 +13,22 @@ namespace core.Services
     {
 
 
-        public override async Task<defaultReply> SetService(SetServiceRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetService(SetServiceRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _consultantServices.SetService(Guid.Parse(request.ServiceId), Guid.Parse(request.OwnerId), System.Enum.Parse<ServiceFormat>(request.Format), request.HasSessionCount ? request.SessionCount : null);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> RemoveService(SetServiceRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> RemoveService(SetServiceRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _consultantServices.RemoveService(Guid.Parse(request.ServiceId), Guid.Parse(request.OwnerId), System.Enum.Parse<ServiceFormat>(request.Format));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetProvidedServices(OwnerIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetProvidedServices(OwnerIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var response = await _consultantServices.GetProvidedServices(Guid.Parse(request.OwnerId));
                 var data = new GetProvidedServicesReply();
@@ -77,41 +51,17 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SetServicePrice(SetServicePriceRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetServicePrice(SetServicePriceRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _consultantServices.SetServicePrice(Guid.Parse(request.OwnerId), Guid.Parse(request.ServiceId), System.Enum.Parse<ServiceFormat>(request.Format), request.PriceInLemonCoins, request.HasSessionCount ? request.SessionCount : null);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetServicePriceHistory(GetServicePriceHistoryRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetServicePriceHistory(GetServicePriceHistoryRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var history = await _consultantServices.GetServicePriceHistory(Guid.Parse(request.OwnerId), Guid.Parse(request.ServiceId), System.Enum.Parse<ServiceFormat>(request.Format));
                 var data = new GetServicePriceHistoryReply();
@@ -122,22 +72,10 @@ namespace core.Services
                 }));
                 reply.Data = Any.Pack(data);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetOfferingForPayment(OfferingIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetOfferingForPayment(OfferingIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var offering = await _consultantServices.GetOfferingForPayment(Guid.Parse(request.OfferingId))
                     ?? throw new ArgumentException("Oferta de serviço não encontrada.");
@@ -152,17 +90,7 @@ namespace core.Services
                     ServiceName = offering.ServiceItem?.Name ?? string.Empty
                 });
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
     }
 
 

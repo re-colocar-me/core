@@ -2,6 +2,7 @@ using core.domain;
 using core.domain.Interfaces.Services;
 using Grpc.Core;
 using Any = Google.Protobuf.WellKnownTypes.Any;
+using static core.Services.GrpcSupport;
 
 namespace core.Services
 {
@@ -72,33 +73,13 @@ namespace core.Services
             DistinctInviteReporters30Days = x.DistinctInviteReporters30Days
         };
 
-        private static Guid ParseId(string value, string name)
-            => Guid.TryParse(value, out var id) && id != Guid.Empty ? id : throw new ArgumentException($"{name} inválido.");
+        private static Task<defaultReply> Run(Func<Task<Any>> action) => RunPacked(action, OnError);
 
-        private static async Task<defaultReply> Run(Func<Task<Any>> action)
+        private static defaultReply OnError(Exception ex) => ex switch
         {
-            var reply = new defaultReply();
-            try
-            {
-                reply.Data = await action();
-                reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex) when (ex is ArgumentException or ConversationRuleException)
-            {
-                reply.Statuscode = 400;
-                reply.Error = new error { Code = 400, Message = ex.Message };
-            }
-            catch (Exception ex) when (ex is ReportNotFoundException or ConversationNotFoundException)
-            {
-                reply.Statuscode = 404;
-                reply.Error = new error { Code = 404, Message = ex.Message };
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            ArgumentException or ConversationRuleException => Failure(400, ex.Message),
+            ReportNotFoundException or ConversationNotFoundException => Failure(404, ex.Message),
+            _ => LegacyFailure(ex.Message)
+        };
     }
 }

@@ -3,6 +3,7 @@ using core.domain.Interfaces.Infrastructure;
 using core.domain.Interfaces.Services;
 using Grpc.Core;
 using Any = Google.Protobuf.WellKnownTypes.Any;
+using static core.Services.GrpcSupport;
 
 namespace core.Services
 {
@@ -89,56 +90,34 @@ namespace core.Services
         private static Guid ParseId(string value)
             => Guid.TryParse(value, out var id) && id != Guid.Empty ? id : throw new ArgumentException("profileId inválido.");
 
-        private async Task<defaultReply> Run(Func<Task<Any>> action)
+        private Task<defaultReply> Run(Func<Task<Any>> action) => RunPacked(action, OnError);
+
+        private defaultReply OnError(Exception ex)
         {
-            var reply = new defaultReply();
-            try
+            switch (ex)
             {
-                reply.Data = await action();
-                reply.Statuscode = Constants.SuccessStatusCode;
+                case ArgumentException:
+                    return Failure(400, ex.Message);
+                case ExecutionDisabledException:
+                    return Failure(501, ex.Message);
+                case ConsultantErasureException erasure:
+                    // Uma pré-condição barrou (pedido, carência, acesso depois do pedido, atendimento, dados ainda não apagados): 409, e a mensagem diz qual. Não nasce de erro do chamador a ser corrigido na tela.
+                    return Failure(erasure.Error switch { ConsultantErasureError.NotFound => 404, ConsultantErasureError.NotConsultant => 403, ConsultantErasureError.NoticeNotPublished => 503, _ => 409 }, ex.Message);
+                case AccountErasureRefusedException:
+                    return Failure(409, ex.Message);
+                case ConsultantDeletionException deletion:
+                    return Failure(deletion.Error switch
+                    {
+                        ConsultantDeletionError.BadConfirmation => 400,
+                        ConsultantDeletionError.NotConsultant => 403,
+                        ConsultantDeletionError.NotFound => 404,
+                        _ => 409
+                    }, ex.Message);
+                default:
+                    // O texto técnico (do banco, por exemplo) não chega ao app: 500 com mensagem genérica; o detalhe vai para o log.
+                    _logger.LogError(ex, "Falha no pedido de exclusão de conta do consultor.");
+                    return Failure(500, "Não foi possível concluir. Tente de novo.");
             }
-            catch (ArgumentException ex)
-            {
-                reply.Statuscode = 400;
-                reply.Error = new error { Code = 400, Message = ex.Message };
-            }
-            catch (ExecutionDisabledException ex)
-            {
-                reply.Statuscode = 501;
-                reply.Error = new error { Code = 501, Message = ex.Message };
-            }
-            catch (ConsultantErasureException ex)
-            {
-                // Uma pré-condição barrou (pedido, carência, acesso depois do pedido, atendimento, dados ainda não apagados): 409, e a mensagem diz qual. Não nasce de erro do chamador a ser corrigido na tela.
-                var code = ex.Error switch { ConsultantErasureError.NotFound => 404, ConsultantErasureError.NotConsultant => 403, ConsultantErasureError.NoticeNotPublished => 503, _ => 409 };
-                reply.Statuscode = code;
-                reply.Error = new error { Code = code, Message = ex.Message };
-            }
-            catch (AccountErasureRefusedException ex)
-            {
-                reply.Statuscode = 409;
-                reply.Error = new error { Code = 409, Message = ex.Message };
-            }
-            catch (ConsultantDeletionException ex)
-            {
-                var code = ex.Error switch
-                {
-                    ConsultantDeletionError.BadConfirmation => 400,
-                    ConsultantDeletionError.NotConsultant => 403,
-                    ConsultantDeletionError.NotFound => 404,
-                    _ => 409
-                };
-                reply.Statuscode = code;
-                reply.Error = new error { Code = code, Message = ex.Message };
-            }
-            catch (Exception ex)
-            {
-                // O texto técnico (do banco, por exemplo) não chega ao app: 500 com mensagem genérica; o detalhe vai para o log.
-                _logger.LogError(ex, "Falha no pedido de exclusão de conta do consultor.");
-                reply.Statuscode = 500;
-                reply.Error = new error { Code = 500, Message = "Não foi possível concluir. Tente de novo." };
-            }
-            return reply;
         }
     }
 }

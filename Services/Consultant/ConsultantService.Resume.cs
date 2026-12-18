@@ -13,29 +13,15 @@ namespace core.Services
     {
 
 
-        public override async Task<defaultReply> PublishResumeUploadedEvent(PublishResumeUploadedEventRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> PublishResumeUploadedEvent(PublishResumeUploadedEventRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _consultantServices.PublishResumeUploadedEvent(Guid.Parse(request.OwnerId), request.OwnerName, request.OwnerEmail, request.BlobName);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SetResumeData(SetResumeDataRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetResumeData(SetResumeDataRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var resume = new Resume
                 {
@@ -84,22 +70,10 @@ namespace core.Services
 
                 await _consultantServices.SetResumeData(Guid.Parse(request.OwnerId), resume);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetResumeData(OwnerIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetResumeData(OwnerIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var response = await _consultantServices.GetResumeData(Guid.Parse(request.OwnerId));
                 var data = new GetResumeDataReply()
@@ -155,37 +129,15 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SuggestSummary(OwnerIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SuggestSummary(OwnerIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var suggestedText = await _resumeSuggestionService.SuggestSummaryAsync(Guid.Parse(request.OwnerId));
                 reply.Data = Any.Pack(new SuggestSummaryReply { SuggestedText = suggestedText });
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
     }
 
 

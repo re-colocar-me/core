@@ -4,6 +4,7 @@ using core.domain.Services.Showcase;
 using core.IoC;
 using Grpc.Core;
 using Any = Google.Protobuf.WellKnownTypes.Any;
+using static core.Services.GrpcSupport;
 
 namespace core.Services
 {
@@ -101,40 +102,20 @@ namespace core.Services
         private async Task<Guid> ConsultantOf(string ownerProfileId)
             => await _conversations.ResolveConsultantAsync(ParseId(ownerProfileId, "consultantId")) ?? throw new ShowcaseNotFoundException();
 
-        private static Guid ParseId(string value, string name)
-            => Guid.TryParse(value, out var id) && id != Guid.Empty ? id : throw new ArgumentException($"{name} inválido.");
-
         public static ScView ToView(ShowcaseView v) => new()
         {
             Slug = v.Slug ?? string.Empty, SuggestedSlug = v.SuggestedSlug, Enabled = v.Enabled, CanEditSlug = v.CanEditSlug,
             ConsentAt = v.ConsentAt?.ToString("O") ?? string.Empty, ConsentVersion = v.ConsentVersion ?? string.Empty
         };
 
-        private static async Task<defaultReply> Run(Func<Task<Any>> action)
+        private static Task<defaultReply> Run(Func<Task<Any>> action) => RunPacked(action, OnError);
+
+        private static defaultReply OnError(Exception ex) => ex switch
         {
-            var reply = new defaultReply();
-            try
-            {
-                reply.Data = await action();
-                reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex) when (ex is ArgumentException or ShowcaseRuleException)
-            {
-                reply.Statuscode = 400;
-                reply.Error = new error { Code = 400, Message = ex.Message };
-            }
-            catch (ShowcaseNotFoundException ex)
-            {
-                reply.Statuscode = 404;
-                reply.Error = new error { Code = 404, Message = ex.Message };
-            }
-            catch (Exception)
-            {
-                // Falha inesperada: 500 e mensagem genérica; a mensagem da exceção não sai daqui.
-                reply.Statuscode = 500;
-                reply.Error = new error { Code = 500, Message = "Não foi possível concluir agora. Tente de novo em instantes." };
-            }
-            return reply;
-        }
+            ArgumentException or ShowcaseRuleException => Failure(400, ex.Message),
+            ShowcaseNotFoundException => Failure(404, ex.Message),
+            // Falha inesperada: 500 e mensagem genérica; a mensagem da exceção não sai daqui.
+            _ => Failure(500, "Não foi possível concluir agora. Tente de novo em instantes.")
+        };
     }
 }

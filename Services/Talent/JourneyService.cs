@@ -7,6 +7,7 @@ using core.domain.Interfaces.Services;
 using core.domain.Services;
 using Grpc.Core;
 using core.domain.Services.Journey;
+using static core.Services.GrpcSupport;
 using Any = Google.Protobuf.WellKnownTypes.Any;
 
 namespace core.Services
@@ -298,20 +299,7 @@ namespace core.Services
                 : throw new ArgumentException($"{field} inválido.");
 
         /// <summary>O padrão do projeto: nunca lança para o cliente; erro vira <c>statuscode</c> de falha com a mensagem.</summary>
-        private static async Task<defaultReply> Run<T>(Func<Task<T>> action) where T : Google.Protobuf.IMessage
-        {
-            var reply = new defaultReply();
-            try
-            {
-                reply.Data = Any.Pack(await action());
-                reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+        private static Task<defaultReply> Run<T>(Func<Task<T>> action) where T : Google.Protobuf.IMessage
+            => GrpcSupport.Run(action, ex => LegacyFailure(ex.Message));
     }
 }

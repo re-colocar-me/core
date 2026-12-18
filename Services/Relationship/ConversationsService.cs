@@ -5,6 +5,7 @@ using core.domain.Interfaces.Infrastructure;
 using core.domain.Interfaces.Services;
 using Grpc.Core;
 using Any = Google.Protobuf.WellKnownTypes.Any;
+using static core.Services.GrpcSupport;
 
 namespace core.Services
 {
@@ -246,39 +247,15 @@ namespace core.Services
 
         private static Any Pack(Conversation conversation) => Any.Pack(new ConvActionReply { Id = conversation.Id.ToString(), Status = conversation.Status.ToString() });
 
-        private static Guid ParseId(string value, string name)
-            => Guid.TryParse(value, out var id) && id != Guid.Empty ? id : throw new ArgumentException($"{name} inválido.");
+        private static Task<defaultReply> Run(Func<Task<Any>> action) => RunPacked(action, OnError);
 
-        private static async Task<defaultReply> Run(Func<Task<Any>> action)
+        private static defaultReply OnError(Exception ex) => ex switch
         {
-            var reply = new defaultReply();
-            try
-            {
-                reply.Data = await action();
-                reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex) when (ex is ArgumentException or ConversationRuleException)
-            {
-                reply.Statuscode = 400;
-                reply.Error = new error { Code = 400, Message = ex.Message };
-            }
-            catch (ConversationNotFoundException ex)
-            {
-                reply.Statuscode = 404;
-                reply.Error = new error { Code = 404, Message = ex.Message };
-            }
-            catch (ConversationAlreadyOpenException ex)
-            {
-                reply.Statuscode = 409;
-                reply.Error = new error { Code = 409, Message = ex.Message };
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            ArgumentException or ConversationRuleException => Failure(400, ex.Message),
+            ConversationNotFoundException => Failure(404, ex.Message),
+            ConversationAlreadyOpenException => Failure(409, ex.Message),
+            _ => LegacyFailure(ex.Message)
+        };
     }
 
     /// <summary>Os mapeamentos da conversa para o que cada lado pode ver. Separados do serviço para o teste provar o que NÃO sai.</summary>

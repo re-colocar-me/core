@@ -3,6 +3,7 @@ using core.domain.Interfaces.Infrastructure;
 using core.domain.Interfaces.Services;
 using Grpc.Core;
 using Any = Google.Protobuf.WellKnownTypes.Any;
+using static core.Services.GrpcSupport;
 
 namespace core.Services
 {
@@ -79,9 +80,6 @@ namespace core.Services
         private async Task<Guid> ConsultantOf(string ownerProfileId, bool createIfMissing = false)
             => await _conversations.ResolveConsultantAsync(ParseId(ownerProfileId, "consultantId"), createIfMissing) ?? throw new WelcomeVideoNotFoundException();
 
-        private static Guid ParseId(string value, string name)
-            => Guid.TryParse(value, out var id) && id != Guid.Empty ? id : throw new ArgumentException($"{name} inválido.");
-
         /// <summary>O que cada lado pode ver. Texto vazio no lugar de nulo (o protobuf não tem nulo para texto).</summary>
         public static WvItem ToItem(WelcomeVideoItem v) => new()
         {
@@ -103,31 +101,14 @@ namespace core.Services
             return reply;
         }
 
-        private static async Task<defaultReply> Run(Func<Task<Any>> action)
+        private static Task<defaultReply> Run(Func<Task<Any>> action) => RunPacked(action, OnError);
+
+        private static defaultReply OnError(Exception ex) => ex switch
         {
-            var reply = new defaultReply();
-            try
-            {
-                reply.Data = await action();
-                reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex) when (ex is ArgumentException or WelcomeVideoRuleException)
-            {
-                reply.Statuscode = 400;
-                reply.Error = new error { Code = 400, Message = ex.Message };
-            }
-            catch (WelcomeVideoNotFoundException ex)
-            {
-                reply.Statuscode = 404;
-                reply.Error = new error { Code = 404, Message = ex.Message };
-            }
-            catch (Exception)
-            {
-                // Falha inesperada: 500 e mensagem genérica (Constants.FailStatusCode é 400 e se confundiria com erro de regra; a mensagem da exceção não sai daqui).
-                reply.Statuscode = 500;
-                reply.Error = new error { Code = 500, Message = "Não foi possível concluir agora. Tente de novo em instantes." };
-            }
-            return reply;
-        }
+            ArgumentException or WelcomeVideoRuleException => Failure(400, ex.Message),
+            WelcomeVideoNotFoundException => Failure(404, ex.Message),
+            // Falha inesperada: 500 e mensagem genérica (Constants.FailStatusCode é 400 e se confundiria com erro de regra; a mensagem da exceção não sai daqui).
+            _ => Failure(500, "Não foi possível concluir agora. Tente de novo em instantes.")
+        };
     }
 }

@@ -4,6 +4,7 @@ using core.IoC;
 using Grpc.Core;
 using Microsoft.Extensions.Options;
 using Any = Google.Protobuf.WellKnownTypes.Any;
+using static core.Services.GrpcSupport;
 
 namespace core.Services
 {
@@ -36,34 +37,24 @@ namespace core.Services
                 return new SnNoteReply { Text = text, Exists = true };
             });
 
-        private static Guid ParseId(string value, string name)
-            => Guid.TryParse(value, out var id) && id != Guid.Empty ? id : throw new ArgumentException($"{name} inválido.");
+        private Task<defaultReply> Reply<T>(Func<Task<T>> action) where T : Google.Protobuf.IMessage
+            => options.Value.Enabled
+                ? GrpcSupport.Run(action, OnError)
+                : Task.FromResult(Failure(501, "A sessão em vídeo ainda não está disponível."));
 
-        private async Task<defaultReply> Reply<T>(Func<Task<T>> action) where T : Google.Protobuf.IMessage
+        private defaultReply OnError(Exception ex)
         {
-            if (!options.Value.Enabled)
-                return Failure(501, "A sessão em vídeo ainda não está disponível.");
-
-            try
+            switch (ex)
             {
-                return new defaultReply { Data = Any.Pack(await action()), Statuscode = Constants.SuccessStatusCode };
-            }
-            catch (ArgumentException ex)
-            {
-                return Failure(400, ex.Message);
-            }
-            catch (SessionException ex)
-            {
-                return Failure(ex.Error switch { SessionError.NotFound => 404, SessionError.NotAllowed => 403, _ => 400 }, ex.Message);
-            }
-            catch (Exception ex)
-            {
-                // O detalhe fica no log (a nota em si nunca); quem chama não recebe mensagem de banco nem de busca.
-                logger.LogError(ex, "Falha ao tratar a nota da sessão.");
-                return Failure(Constants.FailStatusCode, "Não foi possível tratar a nota agora.");
+                case ArgumentException:
+                    return Failure(400, ex.Message);
+                case SessionException session:
+                    return Failure(session.Error switch { SessionError.NotFound => 404, SessionError.NotAllowed => 403, _ => 400 }, ex.Message);
+                default:
+                    // O detalhe fica no log (a nota em si nunca); quem chama não recebe mensagem de banco nem de busca.
+                    logger.LogError(ex, "Falha ao tratar a nota da sessão.");
+                    return Failure(Constants.FailStatusCode, "Não foi possível tratar a nota agora.");
             }
         }
-
-        private static defaultReply Failure(int code, string message) => new() { Statuscode = code, Error = new error { Code = code, Message = message } };
     }
 }

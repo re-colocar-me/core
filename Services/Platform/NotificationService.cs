@@ -74,63 +74,24 @@ namespace core.Services
             return reply;
         }
 
-        public override async Task<defaultReply> SetNotificationRead(SetNotificationReadRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetNotificationRead(SetNotificationReadRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _service.SetAsRead(Guid.Parse(request.Ownerid), Guid.Parse(request.Messageid));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-
-            return reply;
-        }
-        public override async Task<defaultReply> CreateNotification(NotificationRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+            });
+        public override Task<defaultReply> CreateNotification(NotificationRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _service.CreateNotification(request.Email, request.Role, request.Title, request.Body);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
+            });
 
-            return reply;
-        }
-
-        public override async Task<defaultReply> RemoveNotification(RemoveNotificationRequst request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> RemoveNotification(RemoveNotificationRequst request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _service.DeleteNotification(Guid.Parse(request.NotificationId));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-
-            return reply;
-        }
+            });
     }
 }

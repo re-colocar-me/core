@@ -2,6 +2,7 @@ using core.domain;
 using core.domain.Interfaces.Services;
 using Grpc.Core;
 using Any = Google.Protobuf.WellKnownTypes.Any;
+using static core.Services.GrpcSupport;
 
 namespace core.Services
 {
@@ -50,28 +51,17 @@ namespace core.Services
             UpdatedAt = x.UpdatedAt?.ToString("O") ?? string.Empty, UpdatedBy = x.UpdatedBy ?? string.Empty
         };
 
-        private async Task<defaultReply> Run(Func<Task<Any>> action)
+        private Task<defaultReply> Run(Func<Task<Any>> action) => RunPacked(action, OnError);
+
+        private defaultReply OnError(Exception ex)
         {
-            var reply = new defaultReply();
-            try
-            {
-                reply.Data = await action();
-                reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex) when (ex is ArgumentException or ConversationRuleException)
-            {
-                // Faixa, regra entre parâmetros, parâmetro desconhecido ou falta de quem mudou: a mensagem é para a equipe e já diz o que corrigir.
-                reply.Statuscode = 400;
-                reply.Error = new error { Code = 400, Message = ex.Message };
-            }
-            catch (Exception ex)
-            {
-                // Falha inesperada (o banco, por exemplo): 500, para a tela distinguir de um erro de regra, e uma mensagem genérica, para o texto técnico não chegar à tela da equipe.
-                _logger.LogError(ex, "Falha ao atender os parâmetros da ponte.");
-                reply.Statuscode = 500;
-                reply.Error = new error { Code = 500, Message = "Não foi possível concluir. Tente de novo." };
-            }
-            return reply;
+            // Faixa, regra entre parâmetros, parâmetro desconhecido ou falta de quem mudou: a mensagem é para a equipe e já diz o que corrigir.
+            if (ex is ArgumentException or ConversationRuleException)
+                return Failure(400, ex.Message);
+
+            // Falha inesperada (o banco, por exemplo): 500, para a tela distinguir de um erro de regra, e uma mensagem genérica, para o texto técnico não chegar à tela da equipe.
+            _logger.LogError(ex, "Falha ao atender os parâmetros da ponte.");
+            return Failure(500, "Não foi possível concluir. Tente de novo.");
         }
     }
 }

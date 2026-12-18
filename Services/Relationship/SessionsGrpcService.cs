@@ -6,6 +6,7 @@ using core.IoC;
 using Grpc.Core;
 using Microsoft.Extensions.Options;
 using Any = Google.Protobuf.WellKnownTypes.Any;
+using static core.Services.GrpcSupport;
 
 namespace core.Services
 {
@@ -49,9 +50,6 @@ namespace core.Services
                 return new SesRoomReply { MeetingJson = room.MeetingJson, AttendeeJson = room.AttendeeJson, Session = Map(room.Session) };
             });
 
-        private static Guid ParseId(string value, string name)
-            => Guid.TryParse(value, out var id) && id != Guid.Empty ? id : throw new ArgumentException($"{name} inválido.");
-
         private static SesSessionReply Map(SessionView v) => new()
         {
             SessionId = v.SessionId?.ToString() ?? string.Empty, ScheduleId = v.ScheduleId.ToString(), Status = v.Status.ToString(), Role = v.Role == SessionActor.Consultant ? "consultant" : "talent",
@@ -60,37 +58,27 @@ namespace core.Services
 
         private Task<defaultReply> Run(Func<Task<SessionView>> action) => Reply(async () => Map(await action()));
 
-        private async Task<defaultReply> Reply<T>(Func<Task<T>> action) where T : Google.Protobuf.IMessage
-        {
-            if (!_options.Enabled)
-                return Failure(501, "A sessão em vídeo ainda não está disponível.");
+        private Task<defaultReply> Reply<T>(Func<Task<T>> action) where T : Google.Protobuf.IMessage
+            => _options.Enabled
+                ? GrpcSupport.Run(action, OnError)
+                : Task.FromResult(Failure(501, "A sessão em vídeo ainda não está disponível."));
 
-            try
+        private defaultReply OnError(Exception ex)
+        {
+            switch (ex)
             {
-                return new defaultReply { Data = Any.Pack(await action()), Statuscode = Constants.SuccessStatusCode };
-            }
-            catch (ArgumentException ex)
-            {
-                return Failure(400, ex.Message);
-            }
-            catch (SessionException ex)
-            {
-                var code = ex.Error switch { SessionError.NotFound => 404, SessionError.NotAllowed => 403, SessionError.NotConfirmed => 409, SessionError.Closed => 410, SessionError.OutsideWindow => 425, _ => 400 };
-                return Failure(code, ex.Message);
-            }
-            catch (SessionRoomUnavailableException ex)
-            {
-                _logger.LogWarning(ex, "O serviço de vídeo não respondeu ao abrir a sala.");
-                return Failure(503, "O vídeo está indisponível agora. Tente de novo em instantes.");
-            }
-            catch (Exception ex)
-            {
-                // O detalhe fica no log; quem chama não recebe mensagem de banco.
-                _logger.LogError(ex, "Falha ao tratar a sessão em vídeo.");
-                return Failure(Constants.FailStatusCode, "Não foi possível tratar a sessão agora.");
+                case ArgumentException:
+                    return Failure(400, ex.Message);
+                case SessionException session:
+                    return Failure(session.Error switch { SessionError.NotFound => 404, SessionError.NotAllowed => 403, SessionError.NotConfirmed => 409, SessionError.Closed => 410, SessionError.OutsideWindow => 425, _ => 400 }, ex.Message);
+                case SessionRoomUnavailableException:
+                    _logger.LogWarning(ex, "O serviço de vídeo não respondeu ao abrir a sala.");
+                    return Failure(503, "O vídeo está indisponível agora. Tente de novo em instantes.");
+                default:
+                    // O detalhe fica no log; quem chama não recebe mensagem de banco.
+                    _logger.LogError(ex, "Falha ao tratar a sessão em vídeo.");
+                    return Failure(Constants.FailStatusCode, "Não foi possível tratar a sessão agora.");
             }
         }
-
-        private static defaultReply Failure(int code, string message) => new() { Statuscode = code, Error = new error { Code = code, Message = message } };
     }
 }

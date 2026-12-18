@@ -103,110 +103,56 @@ namespace core.Services
             return reply;
         }
 
-        public override async Task<defaultReply> CreateCategory(CreateCategoryRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> CreateCategory(CreateCategoryRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 _actorAccessor.Actor = request.ChangedBy;
                 var category = await _services.CreateCategory(request.Name, request.Description);
                 reply.Data = Any.Pack(MapCategory(category));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> UpdateCategory(UpdateCategoryRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> UpdateCategory(UpdateCategoryRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 _actorAccessor.Actor = request.ChangedBy;
                 var category = await _services.UpdateCategory(Guid.Parse(request.Id), request.Name, request.Description);
                 reply.Data = Any.Pack(MapCategory(category));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SetCategoryActive(SetCategoryActiveRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetCategoryActive(SetCategoryActiveRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 _actorAccessor.Actor = request.ChangedBy;
                 await _services.SetCategoryActive(Guid.Parse(request.Id), request.IsActive);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> CreateService(CreateServiceRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> CreateService(CreateServiceRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 _actorAccessor.Actor = request.ChangedBy;
                 var item = await _services.CreateService(Guid.Parse(request.CategoryId), request.Name, request.Description);
                 reply.Data = Any.Pack(MapService(item));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> UpdateService(UpdateServiceRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> UpdateService(UpdateServiceRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 _actorAccessor.Actor = request.ChangedBy;
                 var item = await _services.UpdateService(Guid.Parse(request.Id), request.Name, request.Description);
                 reply.Data = Any.Pack(MapService(item));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SetServiceActive(SetServiceActiveRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetServiceActive(SetServiceActiveRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 _actorAccessor.Actor = request.ChangedBy;
                 await _services.SetServiceActive(Guid.Parse(request.Id), request.IsActive);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
     }
 }

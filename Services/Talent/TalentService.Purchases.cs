@@ -15,10 +15,8 @@ namespace core.Services
 
 
         // docs/specs/compra-agendamento-servico-consultor.md
-        public override async Task<defaultReply> CreateServicePurchase(CreateServicePurchaseRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> CreateServicePurchase(CreateServicePurchaseRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var offeringId = Guid.Parse(request.OfferingId);
                 var offering = await _services.GetOfferingForPayment(offeringId)
@@ -56,52 +54,27 @@ namespace core.Services
 
                 reply.Data = Any.Pack(new CreateServicePurchaseReply { Id = purchase.Id.ToString(), TotalSessions = purchase.TotalSessions });
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> ListMyServicePurchases(CandidateIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> ListMyServicePurchases(CandidateIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var purchases = await _scheduleService.GetServicePurchasesForCandidate(Guid.Parse(request.CandidateId));
                 var data = new ListMyServicePurchasesReply();
                 data.Items.AddRange(await BuildServicePurchaseEntries(purchases));
                 reply.Data = Any.Pack(data);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> ListServicePurchasesForConsultant(OwnerIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> ListServicePurchasesForConsultant(OwnerIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var purchases = await _scheduleService.GetServicePurchasesForConsultant(Guid.Parse(request.OwnerId));
                 var data = new ListServicePurchasesForConsultantReply();
                 data.Items.AddRange(await BuildServicePurchaseEntries(purchases));
                 reply.Data = Any.Pack(data);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
 
         private async Task<List<servicePurchaseEntry>> BuildServicePurchaseEntries(List<ServicePurchase> purchases)
         {
@@ -144,10 +117,8 @@ namespace core.Services
 
         // Box de agendamentos do candidato no Feed (ajuste pedido pelo usuário) — Schedule não
         // guarda ConsultantId direto, resolvido via ServicePurchase.ConsultantId de cada agendamento.
-        public override async Task<defaultReply> ListMySchedules(CandidateIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> ListMySchedules(CandidateIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var candidateId = Guid.Parse(request.CandidateId);
                 var schedules = await _scheduleService.GetSchedulesForCandidate(candidateId);
@@ -184,19 +155,10 @@ namespace core.Services
 
                 reply.Data = Any.Pack(data);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetBookedDatesForAvailability(AvailabilityIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetBookedDatesForAvailability(AvailabilityIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var dates = await _scheduleService.GetBookedDatesForAvailability(Guid.Parse(request.AvailabilityId));
 
@@ -205,19 +167,10 @@ namespace core.Services
 
                 reply.Data = Any.Pack(data);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> ScheduleServiceSession(ScheduleServiceSessionRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> ScheduleServiceSession(ScheduleServiceSessionRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 DateOnly? weeklyDate = request.HasWeeklyDate ? DateOnly.Parse(request.WeeklyDate) : null;
 
@@ -230,19 +183,10 @@ namespace core.Services
 
                 reply.Data = Any.Pack(new ScheduleServiceSessionReply { ScheduleId = schedule.Id.ToString() });
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetServicePurchaseCancellationPreview(ServicePurchaseIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetServicePurchaseCancellationPreview(ServicePurchaseIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var id = Guid.Parse(request.Id);
                 // Levanta ArgumentException ("já cancelada") se a compra já foi estornada — barra
@@ -259,29 +203,13 @@ namespace core.Services
                     WalletDebitTransactionId = preview.WalletDebitTransactionId.ToString()
                 });
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> MarkServicePurchaseCanceled(ServicePurchaseIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> MarkServicePurchaseCanceled(ServicePurchaseIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _scheduleService.MarkServicePurchaseCanceled(Guid.Parse(request.Id));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
     }
 }

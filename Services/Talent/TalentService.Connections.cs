@@ -14,10 +14,8 @@ namespace core.Services
     {
 
 
-        public override async Task<defaultReply> GetMyConnections(OwnerIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetMyConnections(OwnerIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 // Candidatos podem ter se conectado mais de uma vez com o mesmo consultor (histórico
                 // real de dados de teste) - a lista de conexões é conceitualmente 1 por consultor,
@@ -60,19 +58,10 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetConsultantDetails(ConsultantIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetConsultantDetails(ConsultantIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var consultant = await _services.GetConsultantById(Guid.Parse(request.ConsultantId))
                     ?? throw new ArgumentException("Consultor não encontrado.");
@@ -149,35 +138,17 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> RemoveConnection(RemoveConnectionRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> RemoveConnection(RemoveConnectionRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _services.RemoveConnection(Guid.Parse(request.CandidateId), Guid.Parse(request.ConsultantId));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = e.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> ListConsultants(FilterRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> ListConsultants(FilterRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var response = await _services.Filter(request.Name, request.Services!);
                 var profiles = (await _profileService.GetByIdsAsync(response.Select(x => x.ProfileId)))
@@ -234,22 +205,10 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SearchProfiles(SearchProfilesRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SearchProfiles(SearchProfilesRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 RoleType? role = System.Enum.TryParse<RoleType>(request.Role, out var parsedRole) ? parsedRole : null;
                 var profiles = await _profileService.SearchProfilesAsync(request.Name, role);
@@ -264,23 +223,11 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-            return reply;
-        }
+            });
 
         // O nome abreviado de várias pessoas pelo id (core.domain, ProfileDisplayNames): é o que o backoffice mostra no extrato de Lemon Coins no lugar do id.
-        public override async Task<defaultReply> GetProfileDisplayNames(GetProfileDisplayNamesRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetProfileDisplayNames(GetProfileDisplayNamesRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var ids = ProfileDisplayNames.ParseIds(request.Ids);
                 var names = ids.Count == 0 ? new Dictionary<Guid, string>() : ProfileDisplayNames.For(await _profileService.GetByIdsAsync(ids));
@@ -290,19 +237,10 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> Connect(ConnectRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> Connect(ConnectRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _services.Connect(
                     Guid.Parse(request.ConsultantId),
@@ -316,22 +254,10 @@ namespace core.Services
                     request.HasCandidateTelephoneNumber ? request.CandidateTelephoneNumber : null,
                     request.ShareSwotAnalysis);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = ex.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SetConnectionSharing(SetConnectionSharingRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetConnectionSharing(SetConnectionSharingRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var changed = await _services.SetConnectionSharing(
                     Guid.Parse(request.CandidateId),
@@ -340,13 +266,6 @@ namespace core.Services
                     request.HasVocationalSummary ? request.VocationalSummary : null);
                 reply.Data = Any.Pack(new SetConnectionSharingReply { Changed = changed });
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception ex)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error() { Message = ex.Message };
-            }
-            return reply;
-        }
+            });
     }
 }

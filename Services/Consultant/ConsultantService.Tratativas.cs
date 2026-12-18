@@ -13,10 +13,8 @@ namespace core.Services
     {
 
 
-        public override async Task<defaultReply> GetConnections(OwnerIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetConnections(OwnerIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var response = await _consultantServices.GetConnections(Guid.Parse(request.OwnerId));
                 var data = new GetConnectionsReply();
@@ -31,22 +29,10 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetTratativas(OwnerIdRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetTratativas(OwnerIdRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var response = await _consultantServices.ListTratativas(Guid.Parse(request.OwnerId));
                 var data = new GetTratativasReply();
@@ -92,22 +78,10 @@ namespace core.Services
 
                 reply.Statuscode = Constants.SuccessStatusCode;
                 reply.Data = Any.Pack(data);
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> CreateTratativa(CreateTratativaRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> CreateTratativa(CreateTratativaRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _consultantServices.CriarTratativaManual(
                     Guid.Parse(request.OwnerId),
@@ -115,22 +89,10 @@ namespace core.Services
                     Guid.Parse(request.ServiceId),
                     request.HasObservacao ? request.Observacao : null);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> MoveTratativa(MoveTratativaRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> MoveTratativa(MoveTratativaRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var stage = System.Enum.Parse<TratativaStage>(request.Stage);
                 var preview = await _consultantServices.MoverTratativa(Guid.Parse(request.OwnerId), Guid.Parse(request.TratativaId), stage);
@@ -145,75 +107,29 @@ namespace core.Services
                 }
 
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SetTratativaService(SetTratativaServiceRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetTratativaService(SetTratativaServiceRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _consultantServices.DefinirServico(Guid.Parse(request.OwnerId), Guid.Parse(request.TratativaId), Guid.Parse(request.ServiceId));
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> SetTratativaObservacao(SetTratativaObservacaoRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> SetTratativaObservacao(SetTratativaObservacaoRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 await _consultantServices.AtualizarObservacao(Guid.Parse(request.OwnerId), Guid.Parse(request.TratativaId), request.Observacao);
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
 
-        public override async Task<defaultReply> GetTratativaSwotAnalysis(GetTratativaSwotAnalysisRequest request, ServerCallContext context)
-        {
-            var reply = new defaultReply();
-            try
+        public override Task<defaultReply> GetTratativaSwotAnalysis(GetTratativaSwotAnalysisRequest request, ServerCallContext context)
+            => GrpcSupport.Legacy(async reply =>
             {
                 var shared = await _consultantServices.GetTratativaSharedProfile(Guid.Parse(request.OwnerId), Guid.Parse(request.TratativaId));
                 reply.Data = Any.Pack(new TratativaSwotAnalysisReply { Found = shared != null, AnalysisText = shared?.AnalysisText ?? string.Empty, VocationalSummary = shared?.VocationalSummary ?? string.Empty });
                 reply.Statuscode = Constants.SuccessStatusCode;
-            }
-            catch (Exception e)
-            {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error()
-                {
-                    Message = e.Message
-                };
-            }
-            return reply;
-        }
+            });
     }
 
 
