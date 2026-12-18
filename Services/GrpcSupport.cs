@@ -1,5 +1,7 @@
 using core.domain;
 using Google.Protobuf;
+using System.Runtime.CompilerServices;
+using Microsoft.Extensions.Logging.Abstractions;
 using Any = Google.Protobuf.WellKnownTypes.Any;
 
 namespace core.Services
@@ -12,10 +14,11 @@ namespace core.Services
     public static class GrpcSupport
     {
         /// <summary>
-        /// O molde antigo do projeto: qualquer exceção vira <c>FailStatusCode</c> com a mensagem da exceção (sem <c>Code</c>). O corpo preenche <c>reply</c>; um <c>return;</c> no meio
-        /// devolve a resposta como ela estiver. Os adaptadores novos usam <see cref="Run{T}"/>/<see cref="RunPacked"/> e mapeiam as exceções por conta própria.
+        /// O molde antigo do projeto: o corpo preenche <c>reply</c>; um <c>return;</c> no meio devolve a resposta como ela estiver. Qualquer exceção vira <c>FailStatusCode</c> sem
+        /// <c>error.code</c>, e o texto que o cliente recebe segue <see cref="LegacyFailure(Exception, string)"/>. Os adaptadores novos usam <see cref="Run{T}"/>/<see cref="RunPacked"/>
+        /// e mapeiam as exceções por conta própria.
         /// </summary>
-        public static async Task<defaultReply> Legacy(Func<defaultReply, Task> body)
+        public static async Task<defaultReply> Legacy(Func<defaultReply, Task> body, [CallerMemberName] string rpc = "")
         {
             var reply = new defaultReply();
             try
@@ -24,19 +27,20 @@ namespace core.Services
             }
             catch (Exception e)
             {
-                reply.Statuscode = Constants.FailStatusCode;
-                reply.Error = new error { Message = e.Message };
+                var failure = LegacyFailure(e, rpc);
+                reply.Statuscode = failure.Statuscode;
+                reply.Error = failure.Error;
             }
             return reply;
         }
 
         /// <summary>O mesmo molde antigo para corpo sem <c>await</c>.</summary>
-        public static Task<defaultReply> Legacy(Action<defaultReply> body)
+        public static Task<defaultReply> Legacy(Action<defaultReply> body, [CallerMemberName] string rpc = "")
             => Legacy(reply =>
             {
                 body(reply);
                 return Task.CompletedTask;
-            });
+            }, rpc);
 
         /// <summary>Executa a ação e embrulha o resultado em <c>Data</c>; qualquer exceção passa por <paramref name="onError"/>, que devolve a resposta de falha.</summary>
         public static async Task<defaultReply> Run<T>(Func<Task<T>> action, Func<Exception, defaultReply> onError) where T : IMessage
@@ -68,9 +72,27 @@ namespace core.Services
         public static defaultReply Failure(int code, string message)
             => new() { Statuscode = code, Error = new error { Code = code, Message = message } };
 
-        /// <summary>A falha do molde antigo: <c>FailStatusCode</c> com a mensagem da exceção e sem <c>error.code</c>. Quem a usa devolve ao cliente o texto da exceção, qualquer que seja.</summary>
-        public static defaultReply LegacyFailure(string message)
-            => new() { Statuscode = Constants.FailStatusCode, Error = new error { Message = message } };
+        /// <summary>O que o cliente lê de uma falha inesperada: nada técnico. O detalhe fica no log do core.</summary>
+        public const string UnexpectedMessage = "Não foi possível concluir agora. Tente de novo em instantes.";
+
+        private static ILogger _logger = NullLogger.Instance;
+
+        /// <summary>Liga o log das falhas inesperadas (chamado uma vez na partida). Sem isso a falha ainda vira resposta genérica, só não é registrada.</summary>
+        public static void UseLogger(ILoggerFactory factory) => _logger = factory.CreateLogger("core.Services.GrpcSupport");
+
+        /// <summary>
+        /// A falha do molde antigo (<c>FailStatusCode</c>, sem <c>error.code</c>). <b>Só <see cref="ArgumentException"/> e <see cref="InvalidOperationException"/> levam o próprio texto ao cliente</b>:
+        /// são as exceções que o domínio lança com uma frase em português escrita para a pessoa ("Esta compra já foi cancelada e estornada."). Qualquer outra (leitura de GUID ou hora,
+        /// Entity Framework, banco, Hermes) vira <see cref="UnexpectedMessage"/> e vai inteira para o log, porque o texto dela é técnico e os BFFs o repassam à tela.
+        /// </summary>
+        public static defaultReply LegacyFailure(Exception ex, string rpc = "")
+        {
+            if (ex is ArgumentException or InvalidOperationException)
+                return new defaultReply { Statuscode = Constants.FailStatusCode, Error = new error { Message = ex.Message } };
+
+            _logger.LogError(ex, "Falha inesperada no RPC {Rpc} do core.", string.IsNullOrEmpty(rpc) ? "(desconhecido)" : rpc);
+            return new defaultReply { Statuscode = Constants.FailStatusCode, Error = new error { Message = UnexpectedMessage } };
+        }
 
         /// <summary>Identificador obrigatório: um GUID que não seja vazio. Lança <see cref="ArgumentException"/>, que os adaptadores mapeiam para 400.</summary>
         public static Guid ParseId(string value, string name)

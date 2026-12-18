@@ -79,7 +79,7 @@ namespace core.Services
         {
             ArgumentException or ConversationRuleException => Failure(400, ex.Message),
             ReportNotFoundException or ConversationNotFoundException => Failure(404, ex.Message),
-            _ => LegacyFailure(ex.Message)
+            _ => LegacyFailure(ex)
         };
     }
 }

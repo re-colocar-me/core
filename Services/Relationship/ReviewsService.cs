@@ -92,7 +92,7 @@ namespace core.Services
             ArgumentException or ReviewRuleException => Failure(400, ex.Message),
             KeyNotFoundException => Failure(404, ex.Message),
             ReviewAlreadyExistsException => Failure(409, ex.Message),
-            _ => LegacyFailure(ex.Message)
+            _ => LegacyFailure(ex)
         };
     }
 }

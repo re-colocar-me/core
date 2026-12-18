@@ -232,6 +232,7 @@ builder.Services.RegisterMasstransit(configuration);
 builder.Services.AddHostedService<core.IoC.Messaging.JourneyEventsConsumer>();
 
 var app = builder.Build();
+core.Services.GrpcSupport.UseLogger(app.Services.GetRequiredService<ILoggerFactory>());
 
 // Configure the HTTP request pipeline.
 app.MapGrpcService<coreServices.AuthenticationService>();

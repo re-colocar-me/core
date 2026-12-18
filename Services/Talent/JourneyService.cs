@@ -299,7 +299,7 @@ namespace core.Services
                 : throw new ArgumentException($"{field} inválido.");
 
         /// <summary>O padrão do projeto: nunca lança para o cliente; erro vira <c>statuscode</c> de falha com a mensagem.</summary>
-        private static Task<defaultReply> Run<T>(Func<Task<T>> action) where T : Google.Protobuf.IMessage
-            => GrpcSupport.Run(action, ex => LegacyFailure(ex.Message));
+        private static Task<defaultReply> Run<T>(Func<Task<T>> action, [System.Runtime.CompilerServices.CallerMemberName] string rpc = "") where T : Google.Protobuf.IMessage
+            => GrpcSupport.Run(action, ex => LegacyFailure(ex, rpc));
     }
 }

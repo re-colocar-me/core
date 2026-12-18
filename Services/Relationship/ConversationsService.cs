@@ -254,7 +254,7 @@ namespace core.Services
             ArgumentException or ConversationRuleException => Failure(400, ex.Message),
             ConversationNotFoundException => Failure(404, ex.Message),
             ConversationAlreadyOpenException => Failure(409, ex.Message),
-            _ => LegacyFailure(ex.Message)
+            _ => LegacyFailure(ex)
         };
     }
 
