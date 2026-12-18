@@ -2,6 +2,7 @@ using core.domain;
 using core.domain.Interfaces.Infrastructure;
 using core.domain.Services;
 using Grpc.Core;
+using core.domain.Services.Account;
 using Any = Google.Protobuf.WellKnownTypes.Any;
 
 namespace core.Services

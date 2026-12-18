@@ -6,6 +6,8 @@ using core.infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
+using core.domain.Services.Profiles;
+using core.infrastructure.Repositories.Profiles;
 
 namespace core.Tests;
 

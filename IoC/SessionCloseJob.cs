@@ -3,6 +3,7 @@ using core.domain.Interfaces.Services;
 using core.domain.Services.Sessions;
 using core.infrastructure.Repositories;
 using Microsoft.Extensions.Options;
+using core.infrastructure.Repositories.Sessions;
 
 namespace core.IoC
 {

@@ -6,6 +6,7 @@ using core.infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using core.infrastructure.Repositories.Platform;
 
 namespace core.Tests;
 

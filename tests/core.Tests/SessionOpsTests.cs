@@ -7,6 +7,7 @@ using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using core.infrastructure.Repositories.Sessions;
 
 namespace core.Tests;
 

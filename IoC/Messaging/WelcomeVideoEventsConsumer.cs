@@ -4,6 +4,7 @@ using core.domain.Services;
 using core.domain.Services.WelcomeVideo;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using core.domain.Services.Journey;
 
 namespace core.IoC.Messaging
 {

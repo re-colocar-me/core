@@ -3,6 +3,7 @@ using core.domain.Interfaces.Infrastructure;
 using core.domain.Interfaces.Services;
 using core.domain.Services;
 using Grpc.Core;
+using core.domain.Services.Reviews;
 using Any = Google.Protobuf.WellKnownTypes.Any;
 
 namespace core.Services

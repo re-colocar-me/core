@@ -5,7 +5,7 @@ using Google.Protobuf;
 
 namespace core.Tests;
 
-/// <summary>A moderação para a equipe (core/Services/ModerationGrpcService.cs): o que a fila mostra, o que NÃO mostra e como o erro vira código (docs/specs/ponte-talento-consultor.md, seção 29).</summary>
+/// <summary>A moderação para a equipe (core/Services/Relationship/ModerationGrpcService.cs): o que a fila mostra, o que NÃO mostra e como o erro vira código (docs/specs/ponte-talento-consultor.md, seção 29).</summary>
 public class ModerationGrpcTests
 {
     private static readonly Guid Consultant = Guid.Parse("cccccccc-1111-2222-3333-444444444444");

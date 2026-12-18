@@ -14,7 +14,6 @@ using core.infrastructure.ExternalServices.Facebook;
 using core.infrastructure.ExternalServices.Linkedin;
 using core.infrastructure.ExternalServices.Hermes;
 using core.infrastructure.ExternalServices.Elasticsearch;
-using core.infrastructure.Repositiories;
 using core.infrastructure.Repositories;
 using core.Middleware;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +25,21 @@ using Elastic.Ingest.Elasticsearch.DataStreams;
 using Elastic.Serilog.Sinks;
 using coreServices = core.Services;
 using core.IoC.Messaging;
+using core.domain.Services.Account;
+using core.domain.Services.Journey;
+using core.domain.Services.Leads;
+using core.domain.Services.Notifications;
+using core.domain.Services.Profiles;
+using core.domain.Services.ResumeAnalysis;
+using core.domain.Services.Reviews;
+using core.domain.Services.Scheduling;
+using core.infrastructure.Repositories.Conversations;
+using core.infrastructure.Repositories.Erasure;
+using core.infrastructure.Repositories.Journey;
+using core.infrastructure.Repositories.Platform;
+using core.infrastructure.Repositories.Profiles;
+using core.infrastructure.Repositories.Reviews;
+using core.infrastructure.Repositories.Scheduling;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -112,18 +126,18 @@ builder.Services.AddTransient<IConversationRepository, ConversationRepository>()
 // cada serviço, que é Transient, recebe a que está em vigor no momento em que é criado.
 builder.Services.AddSingleton<core.domain.Interfaces.Services.ConversationConfigurationHolder>();
 builder.Services.AddTransient(sp => sp.GetRequiredService<core.domain.Interfaces.Services.ConversationConfigurationHolder>().Current);
-builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.ISettingsRepository, core.infrastructure.Repositories.SettingsRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.ISettingsRepository, core.infrastructure.Repositories.Platform.SettingsRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.ISettingsService, core.domain.Services.Settings.SettingsService>();
 // A medição da ponte para a equipe (seção 40): só leitura, agregada e sem identidade.
-builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IPonteMetricsRepository, core.infrastructure.Repositories.PonteMetricsRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IPonteMetricsRepository, core.infrastructure.Repositories.Platform.PonteMetricsRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IPonteMetricsService, core.domain.Services.Metrics.PonteMetricsService>();
-builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IInvitedTalentsReader, core.infrastructure.Repositories.InvitedTalentsReader>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IInvitedTalentsReader, core.infrastructure.Repositories.Conversations.InvitedTalentsReader>();
 builder.Services.AddSingleton<core.domain.Interfaces.Infrastructure.IVerifiedContactCounter, core.IoC.NotificationsContactCounter>();
 // O pedido de exclusão de conta do consultor (docs/specs/exclusao-de-conta-consultor.md, EC1): só o pedido, a carência e o que impede. A EXECUÇÃO (os apagadores) é a EC2 e a EC3.
-builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IConsultantDeletionRepository, core.infrastructure.Repositories.ConsultantDeletionRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IConsultantDeletionRepository, core.infrastructure.Repositories.Erasure.ConsultantDeletionRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IConsultantDeletionService, core.domain.Services.Deletion.ConsultantDeletionService>();
 // A EXECUÇÃO da exclusão (EC2): apaga os dados do consultor e, por último, conclui (anonimiza o perfil). Reconfere tudo aqui; quem chama (o consultant-bff, EC3) só orquestra.
-builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IConsultantErasureRepository, core.infrastructure.Repositories.ConsultantErasureRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IConsultantErasureRepository, core.infrastructure.Repositories.Erasure.ConsultantErasureRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IConsultantErasureService, core.domain.Services.Deletion.ConsultantErasureService>();
 // Registrado ANTES dos outros serviços de segundo plano: a primeira leitura roda no StartAsync, antes de eles começarem.
 builder.Services.AddHostedService<core.IoC.SettingsRefreshJob>();
@@ -151,22 +165,22 @@ builder.Services.AddHostedService<core.IoC.ConversationRetentionJob>();
 // O vídeo de boas-vindas do consultor (docs/specs/video-boas-vindas-consultor.md): as tentativas, o consumidor dos resultados do core-media e a manutenção. Tudo desligado por padrão
 // (WelcomeVideo:Enabled): nada cria fila no RabbitMQ até alguém ligar de propósito, depois de o core-media existir. Os limites vêm da seção WelcomeVideo:Parameters (padrões da spec).
 builder.Services.AddSingleton(configuration.GetSection("WelcomeVideo:Parameters").Get<core.domain.Services.WelcomeVideo.WelcomeVideoConfiguration>() ?? new core.domain.Services.WelcomeVideo.WelcomeVideoConfiguration());
-builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IWelcomeVideoRepository, core.infrastructure.Repositories.WelcomeVideoRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IWelcomeVideoRepository, core.infrastructure.Repositories.Platform.WelcomeVideoRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.EventPublishers.IWelcomeVideoEventPublisher, core.infrastructure.Publishers.WelcomeVideoEventPublisher>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IWelcomeVideoService, core.domain.Services.WelcomeVideo.WelcomeVideoService>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IConsultantVideoEraser>(sp => sp.GetRequiredService<core.domain.Interfaces.Services.IWelcomeVideoService>());
 builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoEventsConsumer>();
 // A vitrine pública do consultor (docs/specs/divulgacao-linkedin-consultor.md, 6.5): liga, desliga e endereço. A página pública é renderizada fora do core.
-builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcaseRepository, core.infrastructure.Repositories.ShowcaseRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcaseRepository, core.infrastructure.Repositories.Showcase.ShowcaseRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IShowcaseService, core.domain.Services.Showcase.ShowcaseService>();
-builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcasePageRepository, core.infrastructure.Repositories.ShowcasePageRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcasePageRepository, core.infrastructure.Repositories.Showcase.ShowcasePageRepository>();
 builder.Services.AddTransient<core.domain.Services.Showcase.IShowcasePageService, core.domain.Services.Showcase.ShowcasePageService>();
 // A entrega das páginas: o core renderiza e avisa o core-media (RabbitMQ) para gravar no bucket ou apagar. DESLIGADA por padrão (Showcase:Publisher:Enabled).
 builder.Services.AddSingleton(core.IoC.ShowcasePublishing.DeliveryFrom(builder.Configuration));
 builder.Services.AddTransient<core.domain.Interfaces.EventPublishers.IShowcaseEventPublisher, core.infrastructure.Publishers.ShowcaseEventPublisher>();
 builder.Services.AddTransient<core.domain.Services.Showcase.IShowcasePublisher, core.domain.Services.Showcase.ShowcasePublisher>();
 // A vitrine na exclusão de conta do consultor (EC7): retira a página e apaga o registro (endereço e consentimento) ao executar a exclusão.
-builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcaseErasureRepository, core.infrastructure.Repositories.ShowcaseErasureRepository>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IShowcaseErasureRepository, core.infrastructure.Repositories.Erasure.ShowcaseErasureRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IConsultantShowcaseEraser, core.domain.Services.Showcase.ShowcaseEraser>();
 builder.Services.AddHostedService<core.IoC.ShowcaseReconcileJob>();
 builder.Services.AddHostedService<core.IoC.Messaging.WelcomeVideoMaintenanceJob>();

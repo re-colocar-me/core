@@ -1,6 +1,7 @@
 using core.infrastructure;
 using core.infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
+using core.infrastructure.Repositories.Sessions;
 
 namespace core.Tests;
 

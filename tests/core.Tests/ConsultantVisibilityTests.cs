@@ -5,6 +5,9 @@ using core.infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
+using core.infrastructure.Repositories.Conversations;
+using core.infrastructure.Repositories.Erasure;
+using core.infrastructure.Repositories.Profiles;
 
 namespace core.Tests;
 
@@ -53,8 +56,8 @@ public class ConsultantVisibilityTests
 
     // Os repositórios de verdade são testados no Postgres abaixo; aqui garantimos que a regra existe no código de cada listagem, para ninguém tirar sem um teste vermelho.
     [Theory]
-    [InlineData(@"core.infrastructure\Repositories\ConsultantServicesRepository.cs", "FilterConsultantsAsync")]
-    [InlineData(@"core.infrastructure\Repositories\MatchRepository.cs", "ListConsultantsAsync")]
+    [InlineData(@"core.infrastructure\Repositories\Profiles\ConsultantServicesRepository.cs", "FilterConsultantsAsync")]
+    [InlineData(@"core.infrastructure\Repositories\Profiles\MatchRepository.cs", "ListConsultantsAsync")]
     public void Cada_listagem_de_consultores_para_talentos_usa_o_filtro_central(string relativePath, string method)
     {
         var root = FindRepositoryRoot();

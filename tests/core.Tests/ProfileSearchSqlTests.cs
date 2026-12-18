@@ -2,6 +2,7 @@ using core.domain.Services;
 using core.infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using core.domain.Services.Profiles;
 
 namespace core.Tests;
 

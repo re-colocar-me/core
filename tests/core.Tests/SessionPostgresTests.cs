@@ -6,6 +6,8 @@ using core.infrastructure;
 using core.infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using core.infrastructure.Repositories.Erasure;
+using core.infrastructure.Repositories.Sessions;
 
 namespace core.Tests;
 
@@ -162,7 +164,7 @@ public class SessionPostgresTests
         {
             var talent = Guid.NewGuid();
             var consultantProfile = Guid.NewGuid();
-            var wallNow = core.domain.Services.ReviewRules.SchedulesNow(DateTime.UtcNow);
+            var wallNow = core.domain.Services.Reviews.ReviewRules.SchedulesNow(DateTime.UtcNow);
             ServicePurchase Purchase(Guid candidate) => new()
             {
                 Id = Guid.NewGuid(), CandidateId = candidate, Candidate = new CandidateSnapshot { Name = new PersonName { FirstName = "Ana", LastName = "Lima" } }, ConsultantId = Guid.NewGuid(), OfferingId = Guid.NewGuid(),
@@ -248,7 +250,7 @@ public class SessionPostgresTests
         var (fresh, drop) = await CreateDatabaseAsync();
         try
         {
-            var wallNow = core.domain.Services.ReviewRules.SchedulesNow(DateTime.UtcNow);
+            var wallNow = core.domain.Services.Reviews.ReviewRules.SchedulesNow(DateTime.UtcNow);
             var candidate = Guid.NewGuid();
             var profile = Guid.NewGuid();
             ServicePurchase Purchase(ServicePurchaseStatus status = ServicePurchaseStatus.Active) => new()

@@ -9,7 +9,7 @@ using Options = Microsoft.Extensions.Options.Options;
 
 namespace core.Tests;
 
-/// <summary>O gRPC e o job da sessão em vídeo (core/Services/SessionsGrpcService.cs, core/IoC/SessionCloseJob.cs): tradução, códigos de erro, a chave desligada e o registro.</summary>
+/// <summary>O gRPC e o job da sessão em vídeo (core/Services/Relationship/SessionsGrpcService.cs, core/IoC/SessionCloseJob.cs): tradução, códigos de erro, a chave desligada e o registro.</summary>
 public class SessionsGrpcTests
 {
     private static readonly Guid Schedule = Guid.Parse("aaaaaaaa-1111-2222-3333-444444444444");

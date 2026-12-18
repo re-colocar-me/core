@@ -1,6 +1,8 @@
 using core.infrastructure;
 using core.infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
+using core.infrastructure.Repositories.Conversations;
+using core.infrastructure.Repositories.Platform;
 
 namespace core.Tests;
 

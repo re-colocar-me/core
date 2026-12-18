@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace core.Tests;
 
-/// <summary>RPCs dos leads (core/Services/LeadsService.cs): o que o gRPC repassa ao domínio, incluindo a origem da visita (docs/specs/plano-aquisicao-marketing.md, seção 18).</summary>
+/// <summary>RPCs dos leads (core/Services/Consultant/LeadsService.cs): o que o gRPC repassa ao domínio, incluindo a origem da visita (docs/specs/plano-aquisicao-marketing.md, seção 18).</summary>
 public class LeadsGrpcTests
 {
     private sealed class FakeLeadService : ILeadService

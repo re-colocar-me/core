@@ -2,6 +2,7 @@
 using core.domain.Enums;
 using core.domain.Interfaces.Services;
 using Grpc.Core;
+using core.domain.Services.Notifications;
 using Any = Google.Protobuf.WellKnownTypes.Any;
 
 namespace core.Services

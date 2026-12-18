@@ -7,7 +7,7 @@ using Google.Protobuf;
 
 namespace core.Tests;
 
-/// <summary>RPCs da ponte (core/Services/ConversationsService.cs): o que cada lado pode ver e como o erro vira código (docs/specs/ponte-talento-consultor.md).</summary>
+/// <summary>RPCs da ponte (core/Services/Relationship/ConversationsService.cs): o que cada lado pode ver e como o erro vira código (docs/specs/ponte-talento-consultor.md).</summary>
 public class ConversationsGrpcTests
 {
     private static readonly Guid Talent = Guid.Parse("aaaaaaaa-1111-2222-3333-444444444444");

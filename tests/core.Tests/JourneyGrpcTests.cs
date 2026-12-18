@@ -3,10 +3,11 @@ using core.domain.Services;
 using core.domain.Tests;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.Time.Testing;
+using core.domain.Services.Journey;
 
 namespace core.Tests;
 
-/// <summary>RPCs do estado da jornada (core/Services/JourneyService.cs), sobre o JourneyService de domínio e o repositório em memória.</summary>
+/// <summary>RPCs do estado da jornada (core/Services/Talent/JourneyService.cs), sobre o JourneyService de domínio e o repositório em memória.</summary>
 public class JourneyGrpcTests
 {
     private static readonly string Profile = "11111111-1111-1111-1111-111111111111";
@@ -18,7 +19,7 @@ public class JourneyGrpcTests
 
     public JourneyGrpcTests()
     {
-        _grpc = new core.Services.JourneyService(new domain.Services.JourneyService(_repo, _clock), _clock, _profiles);
+        _grpc = new core.Services.JourneyService(new domain.Services.Journey.JourneyService(_repo, _clock), _clock, _profiles);
     }
 
     private static T Data<T>(defaultReply reply) where T : Google.Protobuf.IMessage<T>, new()

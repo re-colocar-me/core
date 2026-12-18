@@ -4,6 +4,7 @@ using core.infrastructure;
 using core.infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using core.infrastructure.Repositories.Erasure;
 
 namespace core.Tests;
 

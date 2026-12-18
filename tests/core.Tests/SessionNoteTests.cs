@@ -10,6 +10,7 @@ using core.infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using core.infrastructure.Repositories.Sessions;
 using Options = Microsoft.Extensions.Options.Options;
 
 namespace core.Tests;

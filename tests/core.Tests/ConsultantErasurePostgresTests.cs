@@ -5,6 +5,9 @@ using core.infrastructure;
 using core.infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using core.infrastructure.Repositories.Conversations;
+using core.infrastructure.Repositories.Erasure;
+using core.infrastructure.Repositories.Showcase;
 
 namespace core.Tests;
 

@@ -3,6 +3,7 @@ using core.domain.Interfaces.Services;
 using core.domain.Services;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using core.domain.Services.Journey;
 
 namespace core.IoC.Messaging
 {

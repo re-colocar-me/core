@@ -3,6 +3,7 @@ using core.domain.Entities;
 using core.domain.Enums;
 using core.domain.Interfaces.Services;
 using Grpc.Core;
+using core.domain.Services.Journey;
 using Any = Google.Protobuf.WellKnownTypes.Any;
 
 namespace core.Services

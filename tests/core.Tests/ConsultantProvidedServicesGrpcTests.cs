@@ -5,7 +5,7 @@ using core.domain.Interfaces.Services;
 namespace core.Tests;
 
 /// <summary>
-/// <c>GetProvidedServices</c> (core/Services/ConsultantService.cs): o que o consultant-bff recebe de cada serviço oferecido. O passo "Primeiro serviço" do Hoje exige
+/// <c>GetProvidedServices</c> (core/Services/Consultant/ConsultantService.cs): o que o consultant-bff recebe de cada serviço oferecido. O passo "Primeiro serviço" do Hoje exige
 /// <c>IsActive &amp;&amp; !IsSystem</c>; o RPC não preenchia o <c>IsActive</c> e o passo nunca ficava Feito (2026-12-03, achado na prova ao vivo do vídeo).
 /// </summary>
 public class ConsultantProvidedServicesGrpcTests

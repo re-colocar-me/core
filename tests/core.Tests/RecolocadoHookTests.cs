@@ -38,7 +38,7 @@ public class RecolocadoHookTests
     {
         var proxy = DispatchProxy.Create<IConsultantServices, RecordingConsultants>();
         _consultants = (RecordingConsultants)(object)proxy;
-        _grpc = new core.Services.JourneyService(new domain.Services.JourneyService(_repo, _clock), _clock, new FakeProfiles(), proxy);
+        _grpc = new core.Services.JourneyService(new domain.Services.Journey.JourneyService(_repo, _clock), _clock, new FakeProfiles(), proxy);
     }
 
     private async Task StartCycle()

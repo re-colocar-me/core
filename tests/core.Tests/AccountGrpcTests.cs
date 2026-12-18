@@ -2,10 +2,11 @@ using core.domain.Interfaces.Infrastructure;
 using core.domain.Services;
 using core.domain.Tests;
 using Microsoft.Extensions.Logging.Abstractions;
+using core.domain.Services.Account;
 
 namespace core.Tests;
 
-/// <summary>RPC de exclusão de conta de talento (core/Services/AccountService.cs): o mapeamento de resultado e erro para o <c>defaultReply</c>.</summary>
+/// <summary>RPC de exclusão de conta de talento (core/Services/Platform/AccountService.cs): o mapeamento de resultado e erro para o <c>defaultReply</c>.</summary>
 public class AccountGrpcTests
 {
     private const string Ana = "11111111-1111-1111-1111-111111111111";

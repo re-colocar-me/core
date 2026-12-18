@@ -6,6 +6,7 @@ using core.domain.Interfaces.Infrastructure.Repositories;
 using core.domain.Interfaces.Services;
 using core.domain.Services;
 using Grpc.Core;
+using core.domain.Services.Journey;
 using Any = Google.Protobuf.WellKnownTypes.Any;
 
 namespace core.Services
@@ -167,7 +168,7 @@ namespace core.Services
                     {
                         var consented = request.NoticeConsultantIds.Select(x => ParseGuid(x, "noticeConsultantIds")).Distinct().ToList();
                         var names = await _profiles.GetByIdsAsync([profileId]);
-                        var display = domain.Services.ReviewRules.AuthorDisplayName(names.FirstOrDefault()?.Name);
+                        var display = domain.Services.Reviews.ReviewRules.AuthorDisplayName(names.FirstOrDefault()?.Name);
                         await _returnNotice.NoticeAsync(profileId, display, consented, state.Cycle?.Number ?? 0, _time.GetUtcNow().UtcDateTime);
                     }
                     catch (Exception) { /* ver o comentário acima */ }
@@ -179,7 +180,7 @@ namespace core.Services
             => Run(async () =>
             {
                 var profileId = ParseGuid(request.ProfileId, "profileId");
-                var reply = new ListReturnNotifiableReply { ConsentTextVersion = domain.Services.ReturnNoticeService.ConsentTextVersion };
+                var reply = new ListReturnNotifiableReply { ConsentTextVersion = domain.Services.Journey.ReturnNoticeService.ConsentTextVersion };
                 if (_returnNotice is not null)
                     reply.Consultants.AddRange((await _returnNotice.ListNotifiableAsync(profileId)).Select(x => new ReturnNotifiableConsultant { ProfileId = x.ProfileId.ToString(), DisplayName = x.DisplayName }));
                 return reply;

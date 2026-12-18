@@ -50,7 +50,7 @@ public class ReturnNoticeHookTests
         profiles.Add(Profile, "Maria", "Silva");
         var proxy = DispatchProxy.Create<IReturnNoticeService, RecordingReturnNotice>();
         _notice = (RecordingReturnNotice)(object)proxy;
-        _grpc = new core.Services.JourneyService(new domain.Services.JourneyService(_repo, _clock), _clock, profiles, null, proxy);
+        _grpc = new core.Services.JourneyService(new domain.Services.Journey.JourneyService(_repo, _clock), _clock, profiles, null, proxy);
     }
 
     private async Task Recolocated()
@@ -121,7 +121,7 @@ public class ReturnNoticeHookTests
         var data = (await _grpc.ListReturnNotifiable(new JourneyProfileRequest { ProfileId = Profile.ToString() }, null!)).Data.Unpack<ListReturnNotifiableReply>();
 
         Assert.Equal(("Carla M.", Carla.ToString()), (data.Consultants.Single().DisplayName, data.Consultants.Single().ProfileId));
-        Assert.Equal(core.domain.Services.ReturnNoticeService.ConsentTextVersion, data.ConsentTextVersion);
+        Assert.Equal(core.domain.Services.Journey.ReturnNoticeService.ConsentTextVersion, data.ConsentTextVersion);
     }
 
     [Fact]
