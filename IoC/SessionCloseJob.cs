@@ -31,6 +31,8 @@ namespace core.IoC
             services.AddTransient<ISessionRepository, SessionRepository>();
             services.AddTransient<ISessionRoomProvider, CoreMediaRoomProvider>();
             services.AddTransient<ISessionService, SessionService>();
+            services.AddTransient<core.domain.Interfaces.Infrastructure.ISessionNoteStore, core.infrastructure.ExternalServices.Elasticsearch.SessionNoteStore>();
+            services.AddTransient<core.domain.Interfaces.Services.ISessionNoteService, core.domain.Services.Sessions.SessionNoteService>();
             services.AddHostedService<SessionCloseJob>();
             services.AddHostedService<SessionRetentionJob>();
             services.AddSingleton<core.domain.Services.Sessions.SessionNoticeMemory>();

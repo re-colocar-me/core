@@ -84,11 +84,27 @@ public class PonteMetricsGrpcTests
         var messages = new[]
         {
             PmMetricsRequest.Descriptor, PmMetricsReply.Descriptor, PmHandRaiseFunnel.Descriptor, PmFirstConversation.Descriptor, PmInviteFunnel.Descriptor, PmReports.Descriptor,
-            PmResponseTime.Descriptor, PmBucket.Descriptor
+            PmResponseTime.Descriptor, PmBucket.Descriptor, PmEmailReach.Descriptor
         };
         var fields = messages.SelectMany(m => m.Fields.InFieldNumberOrder()).ToList();
 
         Assert.DoesNotContain(fields, f => f.FieldType == Google.Protobuf.Reflection.FieldType.Bytes);
-        Assert.DoesNotContain(fields, f => f.Name.ToLowerInvariant() is var n && (n.Contains("email") || n.Contains("name") || n.Contains("phone") || n.Contains("candidate") || n.EndsWith("id")));
+        // Contagens e sinalizadores (int32, bool) e a mensagem do alcance do e-mail podem se chamar "email...": são números, não o e-mail de alguém. O que identifica é texto.
+        Assert.DoesNotContain(fields.Where(f => f.FieldType is not (Google.Protobuf.Reflection.FieldType.Int32 or Google.Protobuf.Reflection.FieldType.Bool or Google.Protobuf.Reflection.FieldType.Message)),
+            f => f.Name.ToLowerInvariant() is var n && (n.Contains("email") || n.Contains("name") || n.Contains("phone") || n.Contains("candidate") || n.EndsWith("id")));
+        Assert.DoesNotContain(fields, f => f.Name.ToLowerInvariant().EndsWith("id"));
+        Assert.DoesNotContain(PmEmailReach.Descriptor.Fields.InFieldNumberOrder(), f => f.FieldType == Google.Protobuf.Reflection.FieldType.String);
+    }
+
+    [Fact]
+    public async Task O_alcance_do_e_mail_vai_na_resposta_so_com_numeros_e_sem_ele_o_campo_fica_ausente()
+    {
+        _metrics.Result = Sample() with { EmailReach = new EmailReach(120, 45, true) };
+        var with = (await _grpc.GetMetrics(new PmMetricsRequest(), TestServerCallContext.Create())).Data.Unpack<PmMetricsReply>();
+        Assert.Equal((120, 45, true), (with.EmailReach.InvitedTalents, with.EmailReach.EmailConfirmed, with.EmailReach.Truncated));
+
+        _metrics.Result = Sample();
+        var without = (await _grpc.GetMetrics(new PmMetricsRequest(), TestServerCallContext.Create())).Data.Unpack<PmMetricsReply>();
+        Assert.Null(without.EmailReach);   // não medido: a tela não pode mostrar zero
     }
 }

@@ -90,6 +90,14 @@ public class ConversationsGrpcTests
 
         private static InvitePreferencesView Prefs(bool receive = true, bool seen = false) => new(receive, seen, [new SilencedConsultant(Guid.NewGuid(), "Marina Costa", "https://x/m.jpg", new DateTime(2026, 11, 16, 12, 0, 0, DateTimeKind.Utc))], 3);
 
+        public bool Suspended { get; set; }
+        public Task<bool> IsSuspendedAsync(Guid consultantId)
+        {
+            if (Throw is not null) throw Throw;
+            OverviewFor = consultantId;
+            return Task.FromResult(Suspended);
+        }
+
         public Task<InviteOverview> GetOverviewAsync(Guid consultantId)
         {
             if (Throw is not null) throw Throw;
@@ -488,6 +496,21 @@ public class ConversationsGrpcTests
         Assert.Equal((true, 0, 10), (view.ReachableBelowMinimum, view.ReachableValue, view.ReachableMinimum));   // abaixo do mínimo, o número não sai
         Assert.Equal((4, 1, 1, 1, 1, 0), (view.Sent, view.Open, view.Accepted, view.Dismissed, view.Silenced, view.Expired));
         Assert.Equal(200, view.FreeTextMaxChars);
+    }
+
+    [Fact]
+    public async Task A_suspensao_do_convite_traduz_o_perfil_e_devolve_so_o_estado()
+    {
+        var (grpc, _, invites) = CreateWithInvites();
+
+        var free = await grpc.GetInviteSuspension(new ConvInviteOverviewRequest { ConsultantId = Consultant.ToString() }, TestServerCallContext.Create());
+        Assert.Equal(200, free.Statuscode);
+        Assert.Equal(FakeConversations.ConsultantOf(Consultant), invites.OverviewFor);
+        Assert.False(free.Data.Unpack<ConvInviteSuspensionReply>().Suspended);
+
+        invites.Suspended = true;
+        var held = await grpc.GetInviteSuspension(new ConvInviteOverviewRequest { ConsultantId = Consultant.ToString() }, TestServerCallContext.Create());
+        Assert.True(held.Data.Unpack<ConvInviteSuspensionReply>().Suspended);
     }
 
     [Fact]

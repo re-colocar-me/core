@@ -49,6 +49,23 @@ public class PonteMetricsSqlTests
     }
 
     [Fact]
+    public void Os_talentos_convidados_traduzem_para_SQL_distintos_so_do_convite_e_so_o_id_do_talento()
+    {
+        using var context = Context();
+
+        var sql = new InvitedTalentsReader(context).Query(From, To).ToQueryString();
+
+        Assert.Contains("FROM \"Conversations\"", sql);
+        Assert.Contains("DISTINCT", sql);
+        Assert.Contains("\"Origin\" =", sql);   // só convite
+        Assert.Contains("\"CreatedAt\" >=", sql);
+        Assert.Contains("\"CreatedAt\" <", sql);
+        Assert.StartsWith("SELECT DISTINCT c.\"CandidateId\"", sql[sql.IndexOf("SELECT ", StringComparison.Ordinal)..]);
+        foreach (var forbidden in new[] { "ConsultantId", "\"Note\"", "InviteText", "InviteReason", "ProposedServiceName", "ConnectionId" })
+            Assert.DoesNotContain(forbidden, sql);
+    }
+
+    [Fact]
     public void As_denuncias_agrupam_por_origem_lado_e_estado_so_com_a_contagem()
     {
         using var context = Context();

@@ -117,6 +117,8 @@ builder.Services.AddTransient<core.domain.Interfaces.Services.ISettingsService, 
 // A medição da ponte para a equipe (seção 40): só leitura, agregada e sem identidade.
 builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IPonteMetricsRepository, core.infrastructure.Repositories.PonteMetricsRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IPonteMetricsService, core.domain.Services.Metrics.PonteMetricsService>();
+builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IInvitedTalentsReader, core.infrastructure.Repositories.InvitedTalentsReader>();
+builder.Services.AddSingleton<core.domain.Interfaces.Infrastructure.IVerifiedContactCounter, core.IoC.NotificationsContactCounter>();
 // O pedido de exclusão de conta do consultor (docs/specs/exclusao-de-conta-consultor.md, EC1): só o pedido, a carência e o que impede. A EXECUÇÃO (os apagadores) é a EC2 e a EC3.
 builder.Services.AddTransient<core.domain.Interfaces.Infrastructure.IConsultantDeletionRepository, core.infrastructure.Repositories.ConsultantDeletionRepository>();
 builder.Services.AddTransient<core.domain.Interfaces.Services.IConsultantDeletionService, core.domain.Services.Deletion.ConsultantDeletionService>();
@@ -235,6 +237,7 @@ app.MapGrpcService<coreServices.WelcomeVideoGrpc>();
 app.MapGrpcService<coreServices.ShowcaseGrpc>();
 app.MapGrpcService<coreServices.ModerationGrpcService>();
 app.MapGrpcService<coreServices.SessionsGrpcService>();
+app.MapGrpcService<coreServices.SessionNotesGrpcService>();
 app.MapGrpcService<coreServices.SessionOpsGrpcService>();
 app.MapGrpcService<coreServices.SettingsGrpcService>();
 app.MapGrpcService<coreServices.PonteMetricsGrpcService>();

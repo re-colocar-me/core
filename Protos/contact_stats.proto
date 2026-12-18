@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+option csharp_namespace = "core_notifications.Grpc";
+
+package contactstats;
+
+// Quantos contatos verificados um grupo de pessoas tem (docs/specs/ponte-talento-consultor.md, seção 36 e 40: a taxa de confirmação do e-mail).
+// (Cópia do core-notifications/Protos/contact_stats.proto; aqui o core é só o cliente.)
+// Quem chama é o core, que já conhece o grupo; a porta só existe dentro do cluster, como as demais.
+// SÓ DEVOLVE CONTAGENS: nenhum contato, nem mascarado, e nada diz QUEM confirmou. O motor não guarda a lista recebida.
+service ContactStats {
+  rpc CountVerified (CountVerifiedRequest) returns (CountVerifiedReply);
+}
+
+message CountVerifiedRequest {
+  // Ids de perfil (talento ou consultor). Duplicados contam uma vez; vazio ou inválido é ignorado. Até 1000 por chamada.
+  repeated string profile_ids = 1;
+}
+
+message CountVerifiedReply {
+  // Quantos ids válidos e distintos foram contados.
+  int32 asked = 1;
+  // Quantos deles têm um e-mail verificado e ainda válido (não devolvido, não reclamado).
+  int32 email_verified = 2;
+  // Idem para o celular.
+  int32 phone_verified = 3;
+}

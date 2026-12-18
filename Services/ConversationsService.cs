@@ -77,6 +77,9 @@ namespace core.Services
         public override Task<defaultReply> GetInviteOverview(ConvInviteOverviewRequest request, ServerCallContext context) => Run(async () =>
             Any.Pack(ToReply(await _invites.GetOverviewAsync(await ConsultantOf(request.ConsultantId)))));
 
+        public override Task<defaultReply> GetInviteSuspension(ConvInviteOverviewRequest request, ServerCallContext context) => Run(async () =>
+            Any.Pack(new ConvInviteSuspensionReply { Suspended = await _invites.IsSuspendedAsync(await ConsultantOf(request.ConsultantId)) }));
+
         public override Task<defaultReply> SendInvites(ConvSendInvitesRequest request, ServerCallContext context) => Run(async () =>
         {
             var result = await _invites.SendAsync(await ConsultantOf(request.ConsultantId), ParseId(request.TemplateId, "templateId"), request.HasFreeText ? request.FreeText : null, request.Count);

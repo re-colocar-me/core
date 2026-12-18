@@ -66,7 +66,8 @@ namespace core.Services
                     InviteByTalent = m.Reports.InviteByTalent, HandRaiseByTalent = m.Reports.HandRaiseByTalent, ByConsultant = m.Reports.ByConsultant, Open = m.Reports.Open, Reviewed = m.Reports.Reviewed,
                     SuspensionsAuto = m.Reports.SuspensionsAuto, SuspensionsManual = m.Reports.SuspensionsManual, SuspensionsLifted = m.Reports.SuspensionsLifted
                 },
-                ResponseTime = time
+                ResponseTime = time,
+                EmailReach = m.EmailReach is null ? null : new PmEmailReach { InvitedTalents = m.EmailReach.InvitedTalents, EmailConfirmed = m.EmailReach.EmailConfirmed, Truncated = m.EmailReach.Truncated }
             };
         }
     }

@@ -22,6 +22,8 @@ service Conversations {
   rpc PreviewAudience (ConvAudiencePreviewRequest) returns (common.defaultReply);
   // O convite do consultor (seção 10): a visão (cota, modelos, vagas, contagens) e o envio. O consultor não escolhe ninguém; o servidor seleciona.
   rpc GetInviteOverview (ConvInviteOverviewRequest) returns (common.defaultReply);
+  // Só se o direito de convidar está suspenso pela moderação (leitura barata, para o cartão do Hoje).
+  rpc GetInviteSuspension (ConvInviteOverviewRequest) returns (common.defaultReply);
   rpc SendInvites (ConvSendInvitesRequest) returns (common.defaultReply);
   // O talento e os convites (seção 11): preferências, "agora não", silenciar e desfazer o silêncio. Aceitar um convite é o Confirm de sempre.
   rpc GetInvitePreferences (ConvInvitePreferencesRequest) returns (common.defaultReply);
@@ -195,6 +197,10 @@ message ConvInviteOverviewReply {
   int32 silenced = 18;
   int32 expired = 19;
   int32 freeTextMaxChars = 20;
+}
+
+message ConvInviteSuspensionReply {
+  bool suspended = 1;
 }
 
 message ConvSendInvitesReply {

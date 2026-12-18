@@ -83,4 +83,14 @@ message PmMetricsReply {
   PmInviteFunnel invites = 7;
   PmReports reports = 8;
   PmResponseTime responseTime = 9;
+  // Ausente (não medido) quando o motor de notificações não respondeu ou não está configurado.
+  PmEmailReach emailReach = 10;
+}
+
+// Dos talentos que receberam convite no período, quantos têm HOJE o e-mail confirmado (foto de agora, não "depois do aviso").
+message PmEmailReach {
+  int32 invitedTalents = 1;
+  int32 emailConfirmed = 2;
+  // Havia mais talentos que o teto de leitura: a conta é dos primeiros.
+  bool truncated = 3;
 }

@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+import "Protos/common.proto";
+option csharp_namespace = "core";
+
+package sessionnotes;
+
+// A nota privada do consultor sobre uma sessão realizada (docs/specs/tela-hoje-consultor.md, seção 22). Só o BFF do consultor chama, depois de conferir o JWT: profileId é o do token, NUNCA o que veio do
+// cliente. Códigos de erro: 400 texto em branco ou grande demais; 403 a sessão ainda não foi realizada; 404 não existe (ou não é sua); 501 a sessão em vídeo está desligada.
+service SessionNotes {
+  // As sessões realizadas e fechadas recentemente que ainda não têm nota, da mais recente para a mais antiga (SnPendingReply).
+  rpc ListPending (SnProfileRequest) returns (common.defaultReply);
+  rpc Get (SnSessionRequest) returns (common.defaultReply);
+  rpc Save (SnSaveRequest) returns (common.defaultReply);
+}
+
+message SnProfileRequest {
+  string profileId = 1;
+}
+
+message SnSessionRequest {
+  string scheduleId = 1;
+  string profileId = 2;
+}
+
+message SnSaveRequest {
+  string scheduleId = 1;
+  string profileId = 2;
+  string text = 3;
+}
+
+message SnPending {
+  string sessionId = 1;
+  string scheduleId = 2;
+  // ISO 8601 em UTC.
+  string closedAt = 3;
+}
+
+message SnPendingReply {
+  repeated SnPending items = 1;
+}
+
+message SnNoteReply {
+  // Vazio se a sessão ainda não tem nota.
+  string text = 1;
+  bool exists = 2;
+}
