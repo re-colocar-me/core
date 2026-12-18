@@ -111,6 +111,11 @@ spec:
             # As salas de vídeo ficam no core-media (gRPC interno): publicar o core-media antes de ligar a chave acima.
             - name: Sessions__MediaAddress
               value: "http://core-media:8081"
+            # Data de corte da sessão em vídeo (docs/specs/sessao-em-video-e-chat.md, seção 38): para os horários que começam nesta data (UTC) ou depois, o encontro só conta como realizado com a sessão
+            # Completed, e o horário em que ninguém abriu a sala ganha uma sessão fechada como NoShowBoth. Antes da data vale a regra antiga. Definida pelo fundador em 2026-12-18 (0 horários em produção).
+            # Desligar: remover estas duas linhas.
+            - name: Sessions__CountFromUtc
+              value: "2026-12-18T00:00:00Z"
             # O vídeo de boas-vindas do consultor (docs/specs/video-boas-vindas-consultor.md, seção 22). Liga o consumidor do que o core-media publica (fila core.consultant-video) e a rotina de
             # manutenção. Só liga com o core-media no ar. Os 5 pontos do match (Match__WelcomeVideoEnabled) ficam DESLIGADOS: mudam o peso da Experiência e não são necessários para o vídeo aparecer.
             - name: WelcomeVideo__Enabled
