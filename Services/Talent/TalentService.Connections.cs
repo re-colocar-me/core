@@ -1,7 +1,5 @@
 ﻿using core.domain;
-using core.domain.Entities;
 using core.domain.Enums;
-using core.domain.Interfaces.Infrastructure;
 using core.domain.Interfaces.Services;
 using core.domain.Services;
 using Google.Protobuf.WellKnownTypes;

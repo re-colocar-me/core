@@ -1,11 +1,9 @@
 ﻿using core.domain;
 using core.domain.Entities;
-using core.domain.Enums;
 using core.domain.Interfaces.Infrastructure.Repositories;
 using core.domain.Interfaces.Services;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
-using core.domain.Services.Profiles;
 
 namespace core.Services
 {

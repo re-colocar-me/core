@@ -1,5 +1,4 @@
 using core.domain;
-using core.domain.Auditing;
 using core.domain.Entities;
 using core.domain.Interfaces.Services;
 using Google.Protobuf.WellKnownTypes;
