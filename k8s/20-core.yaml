@@ -115,6 +115,10 @@ spec:
             # manutenção. Só liga com o core-media no ar. Os 5 pontos do match (Match__WelcomeVideoEnabled) ficam DESLIGADOS: mudam o peso da Experiência e não são necessários para o vídeo aparecer.
             - name: WelcomeVideo__Enabled
               value: "true"
+            # Os avisos da sala de vídeo (docs/specs/sessao-em-video-e-chat.md, seção 35): lembretes de 24 h e 1 h, sala aberta, "te espera", falta e pedido de avaliação. Precisa do catálogo
+            # com os 13 tipos da sessão publicados (importador rodado em 2026-12-18) e de Sessions__Enabled. Desligar de volta: remover estas duas linhas.
+            - name: SessionNotices__Enabled
+              value: "true"
           resources:
             requests:
               cpu: 100m
